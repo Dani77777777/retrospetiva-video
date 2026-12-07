@@ -1,0 +1,59 @@
+{
+  "name": "retrospetiva-video",
+  "productName": "Retrospetiva em Vídeo",
+  "version": "0.1.0",
+  "description": "Gera o vídeo animado da retrospetiva da época dos Desbravadores.",
+  "author": "Daniel",
+  "license": "MIT",
+  "private": true,
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "node scripts/bundle-remotion.mjs && electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "bundle:remotion": "node scripts/bundle-remotion.mjs",
+    "render:test": "node scripts/test-render.mjs",
+    "smoke": "electron-vite build && node scripts/smoke-ui.mjs",
+    "stills": "node scripts/bundle-remotion.mjs && node scripts/stills.mjs --provisional",
+    "binaries:win": "node scripts/fetch-binaries.mjs win32-x64",
+    "binaries:mac": "node scripts/fetch-binaries.mjs darwin-arm64 darwin-x64",
+    "prepackage": "npm run bundle:remotion && electron-vite build",
+    "dist:win": "npm run prepackage && npm run binaries:win && electron-builder --win --x64 --publish never",
+    "dist:mac": "npm run prepackage && npm run binaries:mac && electron-builder --mac --universal --publish never",
+    "icon": "node scripts/make-icon.mjs"
+  },
+  "dependencies": {
+    "@remotion/renderer": "4.0.549",
+    "electron-updater": "^6.8.11",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@remotion/bundler": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "@remotion/player": "4.0.549",
+    "@remotion/transitions": "4.0.549",
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dani77777777/retrospetiva-video.git"
+  },
+  "homepage": "https://github.com/Dani77777777/retrospetiva-video"
+}

@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+release/
+resources/remotion-bundle/
+resources/binaries/
+*.log
+.DS_Store
+/exports/
+resources/.cache/

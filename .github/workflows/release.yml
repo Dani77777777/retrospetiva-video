@@ -1,0 +1,81 @@
+# Lançar uma versão: subir a versão no package.json, commit, e criar/enviar a tag vX.Y.Z
+# (ex.: npm version patch && git push --follow-tags). Este workflow compila no Windows e
+# no Mac e publica os instaladores no Release da tag. À mão (Run workflow) só compila e
+# deixa os instaladores como artefactos, sem publicar.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Criar o Release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: A versão do package.json tem de ser a da tag
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then echo "package.json tem $v mas a tag é $GITHUB_REF_NAME"; exit 1; fi
+      - name: Criar o Release (se ainda não existir)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+
+  build:
+    name: Compilar (${{ matrix.name }})
+    needs: release
+    if: always() && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            binaries: win32-x64
+            target: --win --x64
+          - name: Mac universal
+            os: macos-latest
+            binaries: darwin-arm64 darwin-x64
+            target: --mac --universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Empacotar o projeto do vídeo e a app
+        run: npm run prepackage
+      - name: Binários de exportação (compositor + Chrome Headless Shell)
+        run: node scripts/fetch-binaries.mjs ${{ matrix.binaries }}
+      - name: Instalador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder ${{ matrix.target }} --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+      - name: Confirmar a assinatura ad-hoc e as duas arquiteturas (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          app="release/mac-universal/Retrospetiva em Vídeo.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/Retrospetiva em Vídeo"
+          ls "$app/Contents/Resources/binaries"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.name }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/latest*.yml
+          if-no-files-found: error
+          retention-days: 14

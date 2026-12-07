@@ -1,0 +1,176 @@
+// Linha do tempo do vídeo: que cenas entram e quanto dura cada uma.
+// Lógica pura (sem Remotion), testada em timeline.test.ts.
+//
+// Cada cena tem uma duração base que depende dos dados (quantos números, jogos,
+// recordes, classes…). Depois estica-se ou encolhe-se tudo por igual para o total
+// ficar entre 2 e 3 minutos. Com muito poucos dados não se estica mais de 1,6×:
+// o vídeo fica mais curto do que 2 minutos em vez de ficar parado.
+
+import type { SeasonHighlights } from '../shared/highlights'
+import { barTimes, beatTimes, beatUsable } from '../shared/beat'
+import type { VideoProps } from './props'
+import {
+  SCENES, clubStats, familiesToShow, gameChampions, playedGames, podium, records, scenesWithData, sectionChampions,
+  type SceneId,
+} from '../shared/scenes'
+
+export const FPS = 30
+/** Duração das transições entre cenas (sobrepõem-se às cenas). */
+export const TRANSITION_FRAMES = 20
+export const MIN_SECONDS = 120
+export const MAX_SECONDS = 180
+const MAX_STRETCH = 1.6
+const MIN_SHRINK = 0.7
+
+/** Limites do que cabe no ecrã. */
+export const LIMITS = { stats: 6, champions: 6, otherFamilies: 3 }
+
+export type ScenePlan = { id: SceneId; frames: number; /** fotograma do vídeo onde a cena começa */ start: number }
+export type VideoPlan = {
+  scenes: ScenePlan[]
+  totalFrames: number
+  /** true se faltam dados para chegar aos 2 minutos. */
+  short: boolean
+  /** Batidas e inícios de compasso em fotogramas do vídeo (vazio sem sincronização). */
+  beats: number[]
+  bars: number[]
+}
+
+/** Ritmo da música para sincronizar (segundos, só até ao fim da música). */
+export type BeatSync = { beats: number[]; bars: number[] }
+
+/** Cena mais curta possível depois de acertar os cortes ao compasso (fotogramas). */
+const MIN_SCENE_FRAMES = TRANSITION_FRAMES * 2 + 60
+
+/** Duração base de cada cena, em segundos. */
+export function baseSeconds(id: SceneId, h: SeasonHighlights): number {
+  switch (id) {
+    case 'abertura': return 9
+    case 'numeros': return 4 + 3.2 * Math.min(clubStats(h).length, LIMITS.stats)
+    case 'jogos': {
+      const champs = Math.min(gameChampions(h).length, LIMITS.champions)
+      return (playedGames(h).length ? 8 : 0) + (champs ? 3 + 2.6 * champs : 0)
+    }
+    case 'recordes': return 2.5 + 5.5 * records(h).length
+    case 'classes': return 3.5 + 3.6 * sectionChampions(h).length
+    case 'familias': {
+      const others = Math.min(familiesToShow(h).length - 1, LIMITS.otherFamilies)
+      return 10 + (others > 0 ? 3 + 1.6 * others : 0)
+    }
+    case 'podio': {
+      const n = podium(h).length
+      return n >= 3 ? 26 : n === 2 ? 20 : 15
+    }
+    case 'fecho': return 10
+  }
+}
+
+export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null): VideoPlan {
+  const withData = new Set(scenesWithData(h))
+  // A abertura é sempre a primeira cena (marca o clube), mesmo que o interruptor esteja desligado.
+  const ids = SCENES.map((s) => s.id).filter((id) => withData.has(id) && (id === 'abertura' || enabled.includes(id)))
+
+  const base = ids.map((id) => baseSeconds(id, h))
+  const transitions = Math.max(0, ids.length - 1) * (TRANSITION_FRAMES / FPS)
+  const total = base.reduce((a, b) => a + b, 0) - transitions
+  const target = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, total))
+  const factor = Math.min(MAX_STRETCH, Math.max(MIN_SHRINK, total > 0 ? (target + transitions) / (total + transitions) : 1))
+
+  let frames = ids.map((_, i) => Math.max(TRANSITION_FRAMES * 2 + 30, Math.round(base[i] * factor * FPS)))
+  const beats = sync ? sync.beats.map((t) => Math.round(t * FPS)) : []
+  const bars = sync ? sync.bars.map((t) => Math.round(t * FPS)) : []
+  if (bars.length >= 2) frames = snapToBars(frames, bars)
+
+  let start = 0
+  const scenes = ids.map((id, i) => {
+    const sc = { id, frames: frames[i], start }
+    start += frames[i] - TRANSITION_FRAMES
+    return sc
+  })
+  const totalFrames = frames.reduce((a, b) => a + b, 0) - Math.max(0, frames.length - 1) * TRANSITION_FRAMES
+  return { scenes, totalFrames, short: totalFrames < MIN_SECONDS * FPS, beats, bars }
+}
+
+/**
+ * Acerta os cortes ao ritmo: o meio de cada transição passa para o início de compasso
+ * mais próximo da sua posição natural, e o fim do vídeo também. Cada corte é acertado
+ * a partir da posição natural (os desvios não se acumulam). Os cortes depois do fim
+ * da música ficam onde estavam.
+ */
+export function snapToBars(frames: number[], bars: number[]): number[] {
+  const n = frames.length
+  const T = TRANSITION_FRAMES
+  const starts: number[] = [0]
+  for (let i = 0; i < n - 1; i++) starts.push(starts[i] + frames[i] - T)
+  const naturalEnd = starts[n - 1] + frames[n - 1]
+  const barLen = bars.length >= 2 ? bars[1] - bars[0] : 60
+  const lastBar = bars[bars.length - 1]
+
+  const nearest = (target: number, min: number, max = Infinity) => {
+    let best: number | null = null
+    for (const b of bars) {
+      if (b < min || b > max) continue
+      if (Math.abs(b - target) > barLen) continue
+      if (best === null || Math.abs(b - target) < Math.abs(best - target)) best = b
+    }
+    return best
+  }
+
+  const newStarts = [0]
+  for (let i = 1; i < n; i++) {
+    const mid = starts[i] + T / 2
+    const min = newStarts[i - 1] + MIN_SCENE_FRAMES + T / 2
+    const snapped = mid <= lastBar + barLen / 2 ? nearest(mid, min) : null
+    newStarts.push(snapped !== null ? Math.round(snapped - T / 2) : Math.max(starts[i], min - T / 2))
+  }
+  // Fim do vídeo: também num início de compasso, de preferência entre 2 e 3 minutos.
+  const minEnd = newStarts[n - 1] + MIN_SCENE_FRAMES
+  let end = naturalEnd + (newStarts[n - 1] - starts[n - 1])
+  if (naturalEnd <= lastBar + barLen / 2) {
+    const inRange = nearest(naturalEnd, Math.max(minEnd, MIN_SECONDS * FPS), MAX_SECONDS * FPS)
+    end = inRange ?? nearest(naturalEnd, minEnd) ?? Math.max(end, minEnd)
+  } else {
+    end = Math.max(end, minEnd)
+  }
+  const out: number[] = []
+  for (let i = 0; i < n; i++) out.push((i < n - 1 ? newStarts[i + 1] + T : end) - newStarts[i])
+  return out
+}
+
+/** O plano do vídeo a partir dos props (com o ritmo da música, se estiver ligado e for detetado). */
+export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'music' | 'syncToMusic'>): VideoPlan {
+  const m = p.music
+  const sync = p.syncToMusic && m && beatUsable(m.beat)
+    ? { beats: beatTimes(m.beat, m.durationInSeconds), bars: barTimes(m.beat, m.durationInSeconds) }
+    : null
+  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync)
+}
+
+/** "2:37" */
+export function formatDuration(frames: number, fps = FPS): string {
+  const s = Math.floor(frames / fps + 1e-6)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// ── Música ─────────────────────────────────────────────────────────────────
+
+export const MUSIC_FADE_IN_SECONDS = 2
+export const MUSIC_FADE_OUT_SECONDS = 3
+
+/**
+ * Volume da música em cada fotograma: entra com fade in e, se a música for mais
+ * comprida do que o vídeo, sai com fade out no fim do vídeo. Se for mais curta,
+ * acaba sozinha (a app avisa antes de exportar).
+ */
+export function musicVolume(frame: number, opts: { totalFrames: number; musicSeconds: number; volume: number; fps?: number }): number {
+  const fps = opts.fps ?? FPS
+  const fadeIn = Math.min(1, Math.max(0, frame / (MUSIC_FADE_IN_SECONDS * fps)))
+  const longer = opts.musicSeconds * fps > opts.totalFrames
+  const fadeOut = longer ? Math.min(1, Math.max(0, (opts.totalFrames - frame) / (MUSIC_FADE_OUT_SECONDS * fps))) : 1
+  return Math.max(0, Math.min(1, opts.volume)) * fadeIn * fadeOut
+}
+
+/** A música é mais curta do que o vídeo? (com 1 s de tolerância) */
+export function musicTooShort(musicSeconds: number, totalFrames: number, fps = FPS): boolean {
+  return musicSeconds + 1 < totalFrames / fps
+}

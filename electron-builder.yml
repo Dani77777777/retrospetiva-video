@@ -1,0 +1,76 @@
+# Instaladores: NSIS (Windows x64) e .dmg universal (Mac arm64 + x64), sem certificados pagos.
+# Antes de compilar: npm run bundle:remotion e node scripts/fetch-binaries.mjs <plataformas>
+# (o npm run dist:win / dist:mac fazem tudo).
+appId: pt.desbravadores.retrospetiva-video
+productName: Retrospetiva em Vídeo
+executableName: RetrospetivaVideo
+copyright: Desbravadores — app gratuita para os clubes
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**
+  - package.json
+  # Os binários do Remotion vão em extraResources (fora do app.asar); os do node_modules não fazem falta.
+  - "!node_modules/@remotion/compositor-*{,/**/*}"
+
+extraResources:
+  - from: clubs
+    to: clubs
+  - from: resources/remotion-bundle
+    to: remotion-bundle
+    # Os .map ficam: o Remotion abre o bundle.js.map ao exportar (sem ele: ENOENT).
+
+asar: true
+# Só as línguas que interessam (o Electron traz ~50 MB de traduções).
+electronLanguages: [pt-PT, pt-BR, en-US]
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  extraResources:
+    - from: resources/binaries/win32-x64
+      to: binaries/win32-x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Retrospetiva em Vídeo
+  artifactName: RetrospetivaVideo-Setup-${version}.exe
+  deleteAppDataOnUninstall: false
+
+mac:
+  target:
+    - target: dmg
+      arch: [universal]
+  category: public.app-category.video
+  icon: build/icon.png
+  # Assinatura ad-hoc (sem certificado da Apple) e sem notarização.
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  # Os binários das duas arquiteturas vão nas duas compilações (iguais), para a junção universal funcionar.
+  extraResources:
+    - from: resources/binaries
+      to: binaries
+      filter:
+        - darwin-*/**/*
+  # Ficheiros só de uma arquitetura (o compositor e o Chrome de cada Mac) que o @electron/universal não deve tentar juntar.
+  x64ArchFiles: "Contents/Resources/binaries/darwin-*/**"
+
+dmg:
+  artifactName: RetrospetivaVideo-${version}-mac-universal.${ext}
+  title: Retrospetiva em Vídeo
+
+publish:
+  provider: github
+  owner: Dani77777777
+  repo: retrospetiva-video
+  releaseType: release
