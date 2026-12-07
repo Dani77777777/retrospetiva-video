@@ -109,3 +109,31 @@ describe('sincronização com o ritmo', () => {
     expect(planForProps({ ...base, syncToMusic: true, music: { ...music, beat: { ...music.beat, confidence: 0.01 } } }).bars.length).toBe(0)
   })
 })
+
+describe('versão curta (estado do WhatsApp)', () => {
+  const ALL_IDS = SCENES.map((s) => s.id)
+  it('só abertura, números, pódio e fecho, entre 45 e 58 s', () => {
+    const p = planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'short')
+    expect(p.scenes.map((s) => s.id)).toEqual(['abertura', 'numeros', 'podio', 'fecho'])
+    expect(p.totalFrames).toBeGreaterThanOrEqual(45 * FPS)
+    expect(p.totalFrames).toBeLessThanOrEqual(58 * FPS)
+  })
+  it('com a música sincronizada nunca passa dos 58 s', () => {
+    for (const bpm of [70, 96, 120, 128, 150, 174]) {
+      const period = 60 / bpm
+      const beats = Array.from({ length: 400 }, (_, i) => 0.21 + i * period)
+      const bars = beats.filter((_, i) => i % 4 === 0)
+      const p = planVideo(DEMO_HIGHLIGHTS, ALL_IDS, { beats, bars }, 'short')
+      expect(p.totalFrames).toBeLessThanOrEqual(58 * FPS)
+      expect(p.totalFrames).toBeGreaterThanOrEqual(40 * FPS)
+    }
+  })
+  it('a completa com qualquer andamento fica até 3 minutos', () => {
+    for (const bpm of [70, 96, 128, 174]) {
+      const period = 60 / bpm
+      const beats = Array.from({ length: 600 }, (_, i) => 0.21 + i * period)
+      const bars = beats.filter((_, i) => i % 4 === 0)
+      expect(planVideo(DEMO_HIGHLIGHTS, ALL_IDS, { beats, bars }).totalFrames).toBeLessThanOrEqual(180 * FPS)
+    }
+  })
+})

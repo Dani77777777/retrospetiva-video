@@ -1,6 +1,6 @@
 import { Composition } from 'remotion'
 import { Retrospetiva, videoDurationInFrames } from './Retrospetiva'
-import { COMPOSITION_ID, EMPTY_PROPS, FPS, HEIGHT, WIDTH, type VideoProps } from './props'
+import { COMPOSITION_ID, EMPTY_PROPS, FPS, HEIGHT, SIZES, WIDTH, type VideoProps } from './props'
 
 export function Root() {
   return (
@@ -12,7 +12,7 @@ export function Root() {
       fps={FPS}
       durationInFrames={videoDurationInFrames(EMPTY_PROPS)}
       defaultProps={EMPTY_PROPS}
-      calculateMetadata={({ props }: { props: VideoProps }) => ({ durationInFrames: videoDurationInFrames(props) })}
+      calculateMetadata={({ props }: { props: VideoProps }) => ({ durationInFrames: videoDurationInFrames(props), ...SIZES[props.format ?? 'landscape'] })}
     />
   )
 }

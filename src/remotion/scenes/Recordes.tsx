@@ -2,7 +2,7 @@ import { AbsoluteFill, interpolate, Sequence, useCurrentFrame } from 'remotion'
 import type { HighlightPerson, SeasonHighlights } from '../../shared/highlights'
 import { records, type RecordKey } from '../../shared/scenes'
 import { useContext } from 'react'
-import { Avatar, Counter, Name, SceneStartCtx, SceneTitle, Stage, useBeats, useEnter, useExit, useVideo } from '../components'
+import { Avatar, Counter, Name, SceneStartCtx, SceneTitle, Stage, useBeats, useEnter, useExit, useLayout, useVideo } from '../components'
 import { C, DISPLAY } from '../theme'
 
 type RecordView = { title: string; person: HighlightPerson; value: number; unit: string; detail?: string }
@@ -96,27 +96,28 @@ function RecordCard({ record, frames, index, total, last }: { record: RecordView
   const avatarIn = useEnter(6, 12)
   const textIn = useEnter(14, 16)
   const x = interpolate(enter, [0, 1], [180, 0]) + interpolate(exit, [0, 1], [-140, 0])
+  const { portrait, pick } = useLayout()
 
   return (
     <Stage seed={`recorde-${index}`}>
-      <div style={{ position: 'absolute', top: 92, left: 110, opacity: enter * exit }}>
+      <div style={{ position: 'absolute', top: pick(92, 110), left: pick(110, 70), opacity: enter * exit }}>
         <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: 8, textTransform: 'uppercase', color: C.gold }}>Recordes da época</span>
       </div>
-      <div style={{ position: 'absolute', right: 110, bottom: 60, display: 'flex', gap: 12, opacity: enter * exit }}>
+      <div style={{ position: 'absolute', right: pick(110, 70), bottom: pick(60, 110), display: 'flex', gap: 12, opacity: enter * exit }}>
         {Array.from({ length: total }, (_, i) => (
           <div key={i} style={{ width: i === index ? 44 : 14, height: 14, borderRadius: 14, background: i === index ? C.gold : 'rgba(255,255,255,0.25)' }} />
         ))}
       </div>
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 90, opacity: enter * exit, transform: `translateX(${x}px)`, paddingTop: 40 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: portrait ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: pick(90, 70), opacity: enter * exit, transform: `translateX(${x}px)`, paddingTop: 40 }}>
         <div style={{ position: 'relative', width: 420, height: 420, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {/* anel tracejado a rodar */}
           <div style={{ position: 'absolute', inset: -26, borderRadius: 999, border: `5px dashed rgba(250,204,21,0.55)`, transform: `rotate(${frame * 0.6}deg)` }} />
           <Avatar person={record.person} size={400} ring={C.gold} style={{ transform: `scale(${0.7 + 0.3 * avatarIn})`, opacity: avatarIn }} />
         </div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14, opacity: textIn, transform: `translateY(${interpolate(textIn, [0, 1], [30, 0])}px)` }}>
-          <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: 5, textTransform: 'uppercase', color: C.gold }}>{record.title}</div>
-          <Name person={record.person} style={{ fontFamily: DISPLAY, fontSize: 104, lineHeight: 1.05, letterSpacing: -2, maxWidth: '100%' }} />
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 24, marginTop: 10 }}>
+        <div style={{ flex: portrait ? undefined : 1, width: portrait ? '100%' : undefined, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: portrait ? 'center' : 'flex-start', textAlign: portrait ? 'center' : 'left', gap: 14, opacity: textIn, transform: `translateY(${interpolate(textIn, [0, 1], [30, 0])}px)` }}>
+          <div style={{ fontSize: pick(38, 36), fontWeight: 800, letterSpacing: pick(5, 4), textTransform: 'uppercase', color: C.gold, lineHeight: 1.2 }}>{record.title}</div>
+          <Name person={record.person} style={{ fontFamily: DISPLAY, fontSize: pick(104, 96), lineHeight: 1.05, letterSpacing: -2, maxWidth: '100%' }} />
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: portrait ? 'center' : 'flex-start', flexWrap: 'wrap', columnGap: 24, marginTop: 10 }}>
             <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 190, lineHeight: 0.9, color: C.gold, letterSpacing: -4, textShadow: '0 10px 50px rgba(250,204,21,0.3)' }}>
               <Counter value={record.value} start={18} duration={40} />
             </span>

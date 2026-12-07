@@ -72,7 +72,7 @@ export function ExportPanel({ videoProps, totalFrames, fileName, onBusy }: Props
         Exportar MP4
       </button>
       <p className="muted small center">
-        1920×1080 · {formatDuration(totalFrames)} · {music ? 'com música' : 'sem música'}
+        {videoProps.format === 'portrait' ? '1080×1920 (vertical)' : '1920×1080'} · {formatDuration(totalFrames)} · {music ? 'com música' : 'sem música'}
       </p>
 
       {state.kind === 'confirm-short' && music && (

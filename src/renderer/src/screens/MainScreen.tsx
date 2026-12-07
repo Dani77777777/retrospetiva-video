@@ -5,7 +5,7 @@ import type { Retro } from '../../../shared/highlights'
 import { SCENES, scenesWithData, type SceneId } from '../../../shared/scenes'
 import { demoRetro } from '../../../shared/demo'
 import { Retrospetiva } from '../../../remotion/Retrospetiva'
-import { FPS, HEIGHT, WIDTH, type VideoProps } from '../../../remotion/props'
+import { FPS, SIZES, type VideoProps } from '../../../remotion/props'
 import { formatDuration, MIN_SECONDS, planForProps } from '../../../remotion/timeline'
 import { defaultSeason, loadPhotos, loadRetro, loadSeasons, type Season } from '../data'
 import { errorMessage } from '../errors'
@@ -24,14 +24,22 @@ type Loaded = { retro: Retro; photos: Record<string, string> }
 
 // Interruptores das cenas e "Esconder fotos", lembrados neste computador.
 const PREFS_KEY = 'retro-video-prefs'
-type Prefs = { off: SceneId[]; hidePhotos: boolean; volume: number; sync: boolean }
+/** Versões do vídeo que se podem exportar. */
+type Version = 'landscape' | 'portrait' | 'short'
+const VERSIONS: { id: Version; label: string; hint: string }[] = [
+  { id: 'landscape', label: 'Horizontal', hint: 'TV e projetor · 16:9' },
+  { id: 'portrait', label: 'Vertical', hint: 'Reels e stories · 9:16' },
+  { id: 'short', label: 'Vertical curto', hint: 'Estado do WhatsApp · até 60 s' },
+]
+type Prefs = { off: SceneId[]; hidePhotos: boolean; volume: number; sync: boolean; version: Version }
 function readPrefs(): Prefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}')
     const volume = typeof p.volume === 'number' && p.volume >= 0 && p.volume <= 1 ? p.volume : 0.8
-    return { off: Array.isArray(p.off) ? p.off : [], hidePhotos: !!p.hidePhotos, volume, sync: p.sync !== false }
+    const version: Version = VERSIONS.some((v) => v.id === p.version) ? p.version : 'landscape'
+    return { off: Array.isArray(p.off) ? p.off : [], hidePhotos: !!p.hidePhotos, volume, sync: p.sync !== false, version }
   } catch {
-    return { off: [], hidePhotos: false, volume: 0.8, sync: true }
+    return { off: [], hidePhotos: false, volume: 0.8, sync: true, version: 'landscape' }
   }
 }
 
@@ -107,13 +115,15 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
       scenes: enabled,
       music: music ? { src: music.url, durationInSeconds: music.durationInSeconds, volume: prefs.volume, beat: music.beat } : null,
       syncToMusic: prefs.sync,
+      format: prefs.version === 'landscape' ? 'landscape' : 'portrait',
+      cut: prefs.version === 'short' ? 'short' : 'full',
     }
-  }, [data, club, enabled, prefs.hidePhotos, prefs.volume, prefs.sync, music])
+  }, [data, club, enabled, prefs.hidePhotos, prefs.volume, prefs.sync, prefs.version, music])
   // O mesmo plano que o vídeo usa (com os cortes no compasso, se a música estiver sincronizada).
   const plan = useMemo(() => (videoProps ? planForProps(videoProps) : null), [videoProps])
 
   const fileName = data
-    ? `Retrospetiva ${data.retro.year} - ${club.nome}${data.retro.closed ? '' : ' (provisória)'}.mp4`
+    ? `Retrospetiva ${data.retro.year} - ${club.nome}${prefs.version === 'portrait' ? ' (vertical)' : prefs.version === 'short' ? ' (vertical curto)' : ''}${data.retro.closed ? '' : ' (provisória)'}.mp4`
     : 'Retrospetiva.mp4'
 
   const toggleScene = (id: SceneId) =>
@@ -170,6 +180,9 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
             <div className="stack">
             <section className="panel">
               <h2>Cenas</h2>
+              {prefs.version === 'short' && (
+                <p className="alert warn small">A versão curta usa sempre só a Abertura, O clube em números, o Pódio e o Fecho.</p>
+              )}
               <ul className="scene-list">
                 {SCENES.map((s) => {
                   const has = withData.includes(s.id)
@@ -215,22 +228,39 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
                 <h2>Pré-visualização</h2>
                 <span className="duration">{formatDuration(plan.totalFrames)}</span>
               </div>
-              <div className="player-wrap">
+              <div className="versions" role="radiogroup" aria-label="Versão do vídeo">
+                {VERSIONS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={prefs.version === v.id}
+                    className={`version ${prefs.version === v.id ? 'active' : ''}`}
+                    disabled={exporting}
+                    onClick={() => setPrefs((p) => ({ ...p, version: v.id }))}
+                  >
+                    <span className={`shape ${v.id === 'landscape' ? 'wide' : 'tall'}`} />
+                    <strong>{v.label}</strong>
+                    <span className="small">{v.hint}</span>
+                  </button>
+                ))}
+              </div>
+              <div className={`player-wrap ${prefs.version === 'landscape' ? '' : 'portrait'}`}>
                 <Player
                   component={Retrospetiva}
                   inputProps={videoProps}
                   durationInFrames={Math.max(1, plan.totalFrames)}
                   fps={FPS}
-                  compositionWidth={WIDTH}
-                  compositionHeight={HEIGHT}
-                  style={{ width: '100%', aspectRatio: '16 / 9' }}
+                  compositionWidth={SIZES[videoProps.format ?? 'landscape'].width}
+                  compositionHeight={SIZES[videoProps.format ?? 'landscape'].height}
+                  style={prefs.version === 'landscape' ? { width: '100%', aspectRatio: '16 / 9' } : { height: '68vh', aspectRatio: '9 / 16' }}
                   controls
                   showVolumeControls={false}
                   doubleClickToFullscreen
                   acknowledgeRemotionLicense
                 />
               </div>
-              {plan.short && (
+              {plan.short && plan.cut === 'full' && (
                 <p className="alert warn">
                   Com estas cenas o vídeo dura {formatDuration(plan.totalFrames)}, menos de {MIN_SECONDS / 60} minutos: não há dados
                   suficientes para mais (liga mais cenas, se houver).

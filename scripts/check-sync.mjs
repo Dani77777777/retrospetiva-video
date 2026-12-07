@@ -1,6 +1,6 @@
 // Confirma a sincronização num vídeo exportado: deteta as batidas no ÁUDIO DO MP4 e mede a
 // distância de cada corte de cena (meio da transição) à batida mais próxima.
-// Uso: node scripts/check-sync.mjs <música> <vídeo.mp4>   (vídeo exportado com os dados de exemplo e todas as cenas)
+// Uso: node scripts/check-sync.mjs <música> <vídeo.mp4> [--short]   (vídeo exportado com os dados de exemplo e todas as cenas)
 import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { rmSync } from 'node:fs'
@@ -30,7 +30,7 @@ const decode = (file) => {
 const music = decode(musicFile)
 const beat = L.detectBeat(music, SR)
 const plan = L.planForProps({
-  highlights: L.DEMO_HIGHLIGHTS, scenes: L.SCENES.map((s) => s.id), syncToMusic: true,
+  highlights: L.DEMO_HIGHLIGHTS, scenes: L.SCENES.map((s) => s.id), syncToMusic: true, cut: process.argv.includes('--short') ? 'short' : 'full',
   music: { src: '', volume: 1, durationInSeconds: music.length / SR, beat },
 })
 const cuts = plan.scenes.slice(1).map((s) => (s.start + L.TRANSITION_FRAMES / 2) / L.FPS)

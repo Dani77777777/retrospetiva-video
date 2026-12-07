@@ -5,6 +5,13 @@ import type { BeatInfo } from '../shared/beat'
 export const FPS = 30
 export const WIDTH = 1920
 export const HEIGHT = 1080
+
+/** Horizontal (TV, projetor) ou vertical (Reels, estado do WhatsApp, stories). */
+export type Format = 'landscape' | 'portrait'
+export const SIZES: Record<Format, { width: number; height: number }> = {
+  landscape: { width: 1920, height: 1080 },
+  portrait: { width: 1080, height: 1920 },
+}
 export const COMPOSITION_ID = 'Retrospetiva'
 
 /** Tudo o que o vídeo precisa. Os mesmos props servem a pré-visualização e a exportação. */
@@ -28,6 +35,10 @@ export type VideoProps = {
   music?: { src: string; durationInSeconds: number; volume: number; beat?: BeatInfo | null } | null
   /** Acertar os cortes e as entradas ao ritmo da música (se o ritmo foi detetado). */
   syncToMusic?: boolean
+  /** Horizontal (1920×1080) ou vertical (1080×1920). Por omissão horizontal. */
+  format?: Format
+  /** Versão completa (2–3 min) ou curta (até 58 s). Por omissão completa. */
+  cut?: 'full' | 'short'
 }
 
 export const EMPTY_PROPS: VideoProps = {

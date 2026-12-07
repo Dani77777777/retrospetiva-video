@@ -1,5 +1,5 @@
 // Fotogramas de verificação do vídeo com os dados de exemplo → exports/stills/.
-// Uso: node scripts/stills.mjs [--provisional] [--hide-photos]   (precisa de npm run bundle:remotion antes)
+// Uso: node scripts/stills.mjs [--provisional] [--hide-photos] [--portrait] [--short]   (precisa de npm run bundle:remotion antes)
 import { build } from 'esbuild'
 import { renderStill, selectComposition } from '@remotion/renderer'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
@@ -7,17 +7,19 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const outDir = join(root, 'exports', 'stills')
+const portrait = process.argv.includes('--portrait')
+const short = process.argv.includes('--short')
+const outDir = join(root, 'exports', 'stills' + (portrait ? '-vertical' : '') + (short ? '-curto' : ''))
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
 
 // Carrega os dados de exemplo e a linha do tempo (TypeScript) com o esbuild.
 const tmp = join(root, 'exports', '.stills-lib.mjs')
 await build({
-  stdin: { contents: "export { DEMO_HIGHLIGHTS } from './src/shared/demo'; export { planVideo } from './src/remotion/timeline'; export { SCENES } from './src/shared/scenes'", resolveDir: root, loader: 'ts' },
+  stdin: { contents: "export { DEMO_HIGHLIGHTS } from './src/shared/demo'; export { planForProps } from './src/remotion/timeline'; export { SCENES } from './src/shared/scenes'", resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error',
 })
-const { DEMO_HIGHLIGHTS, planVideo, SCENES } = await import(pathToFileURL(tmp).href)
+const { DEMO_HIGHLIGHTS, planForProps, SCENES } = await import(pathToFileURL(tmp).href)
 
 const logo = `data:image/png;base64,${readFileSync(join(root, 'clubs', 'logos', 'desbravadores.png')).toString('base64')}`
 // "Fotos" de teste: círculos coloridos em SVG para alguns membros (testa o caminho das fotos).
@@ -39,12 +41,13 @@ const inputProps = {
   club: { nome: 'Desbravadores de Abrantes', siteUrl: 'desbravadores-abrantes.vercel.app', logo },
   year: 2026, provisional: process.argv.includes('--provisional'), highlights, photos,
   hidePhotos: process.argv.includes('--hide-photos'), scenes: SCENES.map((s) => s.id),
+  format: portrait ? 'portrait' : 'landscape', cut: short ? 'short' : 'full',
 }
 
 const serveUrl = join(root, 'resources', 'remotion-bundle')
 const composition = await selectComposition({ serveUrl, id: 'Retrospetiva', inputProps })
-const plan = planVideo(highlights, inputProps.scenes)
-console.log(`Duração: ${(composition.durationInFrames / 30).toFixed(1)} s`)
+const plan = planForProps(inputProps)
+console.log(`Duração: ${(composition.durationInFrames / 30).toFixed(1)} s · ${composition.width}×${composition.height}`)
 
 // Onde tirar fotogramas em cada cena (fração da cena).
 const SHOTS = {

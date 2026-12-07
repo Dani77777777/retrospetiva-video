@@ -1,7 +1,7 @@
 import { AbsoluteFill, Easing, interpolate, Sequence, useCurrentFrame } from 'remotion'
 import { gameChampions, playedGames } from '../../shared/scenes'
 import { useContext } from 'react'
-import { Avatar, Counter, Name, SceneStartCtx, SceneTitle, Stage, useBeats, useEnter, useExit, useVideo } from '../components'
+import { Avatar, Counter, Name, SceneStartCtx, SceneTitle, Stage, useBeats, useEnter, useExit, useLayout, useVideo } from '../components'
 import { LIMITS } from '../timeline'
 import { C, DISPLAY, fmt } from '../theme'
 
@@ -48,13 +48,14 @@ function MostPlayed({ frames, last }: { frames: number; last: boolean }) {
   const [cardAt, rightAt] = useBeats().seq([12, 40])
   const card = useEnter(cardAt, 15)
   const right = useEnter(rightAt, 15)
+  const { portrait, pick } = useLayout()
 
   return (
     <Stage seed="jogos-a">
       <div style={{ opacity: exit, display: 'flex', flexDirection: 'column', height: '100%' }}>
         <SceneTitle kicker="Jogos" title="O jogo mais jogado" />
-        <div style={{ flex: 1, display: 'flex', gap: 60, alignItems: 'center', marginTop: 30 }}>
-          <div style={{ flex: 1.35, opacity: card, transform: `translateX(${interpolate(card, [0, 1], [-60, 0])}px)` }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: portrait ? 'column' : 'row', gap: pick(60, 50), alignItems: portrait ? 'stretch' : 'center', justifyContent: 'center', marginTop: 30 }}>
+          <div style={{ flex: portrait ? undefined : 1.35, opacity: card, transform: `translateX(${interpolate(card, [0, 1], [-60, 0])}px)` }}>
             <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 124, lineHeight: 1, color: C.gold, letterSpacing: -2 }}>{top.label}</div>
             <div style={{ fontSize: 40, fontWeight: 700, color: C.muted, marginTop: 12 }}>
               <Counter value={top.plays} start={cardAt + 8} duration={50} style={{ color: C.white, fontWeight: 800 }} /> partidas · {fmt(top.players)} {top.players === 1 ? 'jogador' : 'jogadores'}
@@ -64,7 +65,7 @@ function MostPlayed({ frames, last }: { frames: number; last: boolean }) {
                 const grow = interpolate(frame, [30 + i * 8, 75 + i * 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) })
                 return (
                   <div key={g.game_id} style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-                    <span style={{ width: 230, fontSize: 28, fontWeight: 800, color: i === 0 ? C.gold : C.white, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.label}</span>
+                    <span style={{ width: pick(230, 220), fontSize: 28, fontWeight: 800, color: i === 0 ? C.gold : C.white, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.label}</span>
                     <div style={{ flex: 1, height: 30, borderRadius: 30, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
                       <div style={{ width: `${(g.plays / max) * 100 * grow}%`, height: '100%', borderRadius: 30, background: i === 0 ? `linear-gradient(90deg, ${C.goldDeep}, ${C.gold})` : 'rgba(219,234,254,0.35)' }} />
                     </div>
@@ -76,17 +77,20 @@ function MostPlayed({ frames, last }: { frames: number; last: boolean }) {
           </div>
           {most && (
             <div style={{
-              flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 18,
-              borderRadius: 40, background: C.card, boxShadow: `inset 0 0 0 2px ${C.line}`, padding: '44px 30px',
+              flex: portrait ? undefined : 1, display: 'flex', flexDirection: portrait ? 'row' : 'column', alignItems: 'center', textAlign: portrait ? 'left' : 'center', gap: pick(18, 34),
+              borderRadius: 40, background: C.card, boxShadow: `inset 0 0 0 2px ${C.line}`, padding: pick('44px 30px', '36px 40px'),
               opacity: right, transform: `scale(${0.85 + 0.15 * right})`,
             }}>
-              <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 5, textTransform: 'uppercase', color: C.gold }}>Quem mais jogou</div>
-              <Avatar person={most} size={240} ring={C.gold} />
-              <Name person={most} style={{ fontSize: 56, maxWidth: '100%' }} />
-              <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 64, color: C.goldSoft, lineHeight: 1 }}>
-                <Counter value={most.count} start={rightAt + 10} duration={45} /> partidas
+              {!portrait && <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 5, textTransform: 'uppercase', color: C.gold }}>Quem mais jogou</div>}
+              <Avatar person={most} size={pick(240, 200)} ring={C.gold} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: pick(18, 10), alignItems: portrait ? 'flex-start' : 'center', minWidth: 0 }}>
+                {portrait && <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: 4, textTransform: 'uppercase', color: C.gold }}>Quem mais jogou</div>}
+                <Name person={most} style={{ fontSize: pick(56, 54), maxWidth: '100%' }} />
+                <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: pick(64, 56), color: C.goldSoft, lineHeight: 1 }}>
+                  <Counter value={most.count} start={rightAt + 10} duration={45} /> partidas
+                </div>
+                <div style={{ fontSize: 28, fontWeight: 600, color: C.faint }}>em todos os jogos</div>
               </div>
-              <div style={{ fontSize: 28, fontWeight: 600, color: C.faint }}>em todos os jogos</div>
             </div>
           )}
         </div>
@@ -102,8 +106,10 @@ function Champions({ frames }: { frames: number }) {
   const per = Math.max(8, Math.floor((frames * 0.75 - intro) / champs.length))
   // 1–3: cartões altos lado a lado; 4: grelha 2×2; 5–6: grelha 3×2 compacta.
   const n = champs.length
-  const variant: CardVariant = n <= 3 ? 'tall' : n === 4 ? 'wide' : 'compact'
-  const cols = n <= 3 ? n : n === 4 ? 2 : 3
+  const { portrait } = useLayout()
+  // Em vertical: uma coluna de cartões deitados (maiores se forem até 4).
+  const variant: CardVariant = portrait ? (n <= 4 ? 'wide' : 'compact') : n <= 3 ? 'tall' : n === 4 ? 'wide' : 'compact'
+  const cols = portrait ? 1 : n <= 3 ? n : n === 4 ? 2 : 3
   const delays = useBeats().seq(champs.map((_, i) => intro + i * per))
   return (
     <Stage seed="jogos-b">

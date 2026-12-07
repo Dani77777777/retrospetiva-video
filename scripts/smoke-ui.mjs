@@ -79,6 +79,19 @@ try {
   await page.screenshot({ path: join(shots, '6-cenas.png') })
   await recordes.click()
   await page.locator('.check').click()
+
+  // Versões: vertical (mesma duração) e vertical curto (até 60 s).
+  await page.locator('.version', { hasText: 'Vertical curto' }).click()
+  await page.waitForTimeout(800)
+  const short = await page.locator('.duration').innerText()
+  await page.screenshot({ path: join(shots, '7-vertical-curto.png') })
+  const [m, sec] = short.split(':').map(Number)
+  console.log(`Vertical curto: ${short}`)
+  if (m * 60 + sec > 59) throw new Error('A versão curta passa dos 60 s')
+  await page.locator('.version', { hasText: /^Verticals*Reels/ }).click()
+  await page.waitForTimeout(500)
+  console.log(`Vertical: ${await page.locator('.duration').innerText()} · ${await page.locator('.export-area .muted').innerText()}`)
+  await page.locator('.version', { hasText: 'Horizontal' }).click()
   console.log('OK. Capturas em', shots)
 } finally {
   await app.close()

@@ -51,7 +51,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
 const sessionsDir = () => join(userDir(), 'sessoes')
 const safeId = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, '_')
 const sessionFile = (clubId: string) => join(sessionsDir(), `${safeId(clubId)}.dat`)
-const useEncryption = () => process.platform === 'win32' && safeStorage.isEncryptionAvailable()
+const shouldEncrypt = () => process.platform === 'win32' && safeStorage.isEncryptionAvailable()
 
 function readSessionMap(clubId: string): Record<string, string> {
   const file = sessionFile(clubId)
@@ -76,7 +76,7 @@ function writeSessionMap(clubId: string, map: Record<string, string>) {
     return
   }
   const text = JSON.stringify(map)
-  const data = useEncryption()
+  const data = shouldEncrypt()
     ? Buffer.concat([Buffer.from('enc:'), safeStorage.encryptString(text)])
     : Buffer.from(text, 'utf8')
   writeAtomic(file, data)

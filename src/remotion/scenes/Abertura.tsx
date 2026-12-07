@@ -1,5 +1,5 @@
 import { AbsoluteFill, Img, interpolate, useCurrentFrame, Easing } from 'remotion'
-import { Background, useBeats, useEnter, useVideo } from '../components'
+import { Background, useBeats, useEnter, useLayout, useVideo } from '../components'
 import { BODY, C, DISPLAY } from '../theme'
 
 /** 1. Abertura: o logo do clube, depois "Retrospetiva {ano}" e o nome do clube. */
@@ -7,6 +7,7 @@ export function Abertura({ frames }: { frames: number }) {
   const { club, year } = useVideo()
   const frame = useCurrentFrame()
   const B = useBeats()
+  const { pick } = useLayout()
   const move = B.bar(Math.round(frames * 0.32), 45, frames - 120) // quando o logo sobe e aparece o título
   const [kickerAt, yearAt, nameAt] = B.seq([move + 14, move + 22, move + 40])
 
@@ -17,8 +18,8 @@ export function Abertura({ frames }: { frames: number }) {
   const yearIn = useEnter(yearAt, 11)
   const nameIn = useEnter(nameAt, 18)
 
-  const logoSize = interpolate(lift, [0, 1], [420, 230])
-  const logoY = interpolate(lift, [0, 1], [0, -250])
+  const logoSize = interpolate(lift, [0, 1], [pick(420, 480), pick(230, 300)])
+  const logoY = interpolate(lift, [0, 1], [0, pick(-250, -380)])
   const kickerText = 'Retrospetiva'
 
   return (
@@ -53,22 +54,22 @@ export function Abertura({ frames }: { frames: number }) {
         )}
       </AbsoluteFill>
 
-      <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', paddingTop: 300 }}>
+      <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', paddingTop: pick(300, 420), textAlign: 'center' }}>
         <div style={{ display: 'flex', gap: 4, opacity: kicker }}>
           {kickerText.split('').map((ch, i) => (
             <span key={i} style={{
-              fontSize: 46, fontWeight: 800, letterSpacing: 18, textTransform: 'uppercase', color: C.gold,
+              fontSize: pick(46, 44), fontWeight: 800, letterSpacing: pick(18, 12), textTransform: 'uppercase', color: C.gold,
               opacity: interpolate(frame, [kickerAt + i * 2, kickerAt + 10 + i * 2], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
             }}>{ch}</span>
           ))}
         </div>
         <div style={{
-          fontFamily: DISPLAY, fontWeight: 800, fontSize: 250, lineHeight: 0.95, letterSpacing: -6, marginTop: 6,
+          fontFamily: DISPLAY, fontWeight: 800, fontSize: pick(250, 260), lineHeight: 0.95, letterSpacing: -6, marginTop: 6,
           color: C.gold, textShadow: '0 12px 60px rgba(250,204,21,0.35)',
           transform: `scale(${0.7 + 0.3 * yearIn})`, opacity: yearIn,
         }}>{year}</div>
         <div style={{
-          fontSize: 60, fontWeight: 800, marginTop: 18, opacity: nameIn,
+          fontSize: pick(60, 64), fontWeight: 800, marginTop: 18, opacity: nameIn, maxWidth: pick(1600, 900), lineHeight: 1.1,
           transform: `translateY(${interpolate(nameIn, [0, 1], [30, 0])}px)`,
         }}>{club.nome}</div>
       </AbsoluteFill>

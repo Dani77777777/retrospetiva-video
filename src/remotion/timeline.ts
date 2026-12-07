@@ -19,18 +19,28 @@ export const FPS = 30
 export const TRANSITION_FRAMES = 20
 export const MIN_SECONDS = 120
 export const MAX_SECONDS = 180
-const MAX_STRETCH = 1.6
-const MIN_SHRINK = 0.7
+
+/**
+ * Versões do vídeo: a completa (2–3 min, todas as cenas ligadas) e a curta (45–58 s,
+ * só abertura, números, pódio e fecho) para o estado do WhatsApp, que corta nos 60 s.
+ */
+export type Cut = 'full' | 'short'
+export const CUTS: Record<Cut, { min: number; max: number; stretch: [number, number] }> = {
+  full: { min: MIN_SECONDS, max: MAX_SECONDS, stretch: [0.7, 1.6] },
+  short: { min: 45, max: 58, stretch: [0.6, 1.3] },
+}
+export const SHORT_SCENES: SceneId[] = ['abertura', 'numeros', 'podio', 'fecho']
 
 /** Limites do que cabe no ecrã. */
-export const LIMITS = { stats: 6, champions: 6, otherFamilies: 3 }
+export const LIMITS = { stats: 6, shortStats: 4, champions: 6, otherFamilies: 3 }
 
 export type ScenePlan = { id: SceneId; frames: number; /** fotograma do vídeo onde a cena começa */ start: number }
 export type VideoPlan = {
   scenes: ScenePlan[]
   totalFrames: number
-  /** true se faltam dados para chegar aos 2 minutos. */
+  /** true se faltam dados para chegar à duração mínima da versão (2 min na completa). */
   short: boolean
+  cut: Cut
   /** Batidas e inícios de compasso em fotogramas do vídeo (vazio sem sincronização). */
   beats: number[]
   bars: number[]
@@ -43,7 +53,16 @@ export type BeatSync = { beats: number[]; bars: number[] }
 const MIN_SCENE_FRAMES = TRANSITION_FRAMES * 2 + 60
 
 /** Duração base de cada cena, em segundos. */
-export function baseSeconds(id: SceneId, h: SeasonHighlights): number {
+export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full'): number {
+  if (cut === 'short') {
+    switch (id) {
+      case 'abertura': return 7
+      case 'numeros': return 3 + 2.2 * Math.min(clubStats(h).length, LIMITS.shortStats)
+      case 'podio': { const n = podium(h).length; return n >= 3 ? 22 : n === 2 ? 17 : 13 }
+      case 'fecho': return 8
+      default: return 0
+    }
+  }
   switch (id) {
     case 'abertura': return 9
     case 'numeros': return 4 + 3.2 * Math.min(clubStats(h).length, LIMITS.stats)
@@ -65,21 +84,23 @@ export function baseSeconds(id: SceneId, h: SeasonHighlights): number {
   }
 }
 
-export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null): VideoPlan {
+export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null, cut: Cut = 'full'): VideoPlan {
   const withData = new Set(scenesWithData(h))
+  const lim = CUTS[cut]
   // A abertura é sempre a primeira cena (marca o clube), mesmo que o interruptor esteja desligado.
-  const ids = SCENES.map((s) => s.id).filter((id) => withData.has(id) && (id === 'abertura' || enabled.includes(id)))
+  // Na versão curta as cenas são fixas (as que têm dados).
+  const ids = SCENES.map((s) => s.id).filter((id) => withData.has(id) && (cut === 'short' ? SHORT_SCENES.includes(id) : id === 'abertura' || enabled.includes(id)))
 
-  const base = ids.map((id) => baseSeconds(id, h))
+  const base = ids.map((id) => baseSeconds(id, h, cut))
   const transitions = Math.max(0, ids.length - 1) * (TRANSITION_FRAMES / FPS)
   const total = base.reduce((a, b) => a + b, 0) - transitions
-  const target = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, total))
-  const factor = Math.min(MAX_STRETCH, Math.max(MIN_SHRINK, total > 0 ? (target + transitions) / (total + transitions) : 1))
+  const target = Math.min(lim.max, Math.max(lim.min, total))
+  const factor = Math.min(lim.stretch[1], Math.max(lim.stretch[0], total > 0 ? (target + transitions) / (total + transitions) : 1))
 
   let frames = ids.map((_, i) => Math.max(TRANSITION_FRAMES * 2 + 30, Math.round(base[i] * factor * FPS)))
   const beats = sync ? sync.beats.map((t) => Math.round(t * FPS)) : []
   const bars = sync ? sync.bars.map((t) => Math.round(t * FPS)) : []
-  if (bars.length >= 2) frames = snapToBars(frames, bars)
+  if (bars.length >= 2) frames = snapToBars(frames, bars, lim)
 
   let start = 0
   const scenes = ids.map((id, i) => {
@@ -88,7 +109,7 @@ export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSyn
     return sc
   })
   const totalFrames = frames.reduce((a, b) => a + b, 0) - Math.max(0, frames.length - 1) * TRANSITION_FRAMES
-  return { scenes, totalFrames, short: totalFrames < MIN_SECONDS * FPS, beats, bars }
+  return { scenes, totalFrames, short: totalFrames < lim.min * FPS, cut, beats, bars }
 }
 
 /**
@@ -97,7 +118,7 @@ export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSyn
  * a partir da posição natural (os desvios não se acumulam). Os cortes depois do fim
  * da música ficam onde estavam.
  */
-export function snapToBars(frames: number[], bars: number[]): number[] {
+export function snapToBars(frames: number[], bars: number[], lim: { min: number; max: number } = CUTS.full): number[] {
   const n = frames.length
   const T = TRANSITION_FRAMES
   const starts: number[] = [0]
@@ -123,12 +144,14 @@ export function snapToBars(frames: number[], bars: number[]): number[] {
     const snapped = mid <= lastBar + barLen / 2 ? nearest(mid, min) : null
     newStarts.push(snapped !== null ? Math.round(snapped - T / 2) : Math.max(starts[i], min - T / 2))
   }
-  // Fim do vídeo: também num início de compasso, de preferência entre 2 e 3 minutos.
+  // Fim do vídeo: também num início de compasso, dentro da duração da versão (nunca acima do máximo:
+  // a versão curta não pode passar dos 60 s do WhatsApp).
   const minEnd = newStarts[n - 1] + MIN_SCENE_FRAMES
+  const maxEnd = lim.max * FPS
   let end = naturalEnd + (newStarts[n - 1] - starts[n - 1])
   if (naturalEnd <= lastBar + barLen / 2) {
-    const inRange = nearest(naturalEnd, Math.max(minEnd, MIN_SECONDS * FPS), MAX_SECONDS * FPS)
-    end = inRange ?? nearest(naturalEnd, minEnd) ?? Math.max(end, minEnd)
+    const inRange = nearest(naturalEnd, Math.max(minEnd, lim.min * FPS), maxEnd)
+    end = inRange ?? nearest(naturalEnd, minEnd, Math.max(maxEnd, naturalEnd)) ?? Math.max(end, minEnd)
   } else {
     end = Math.max(end, minEnd)
   }
@@ -138,12 +161,12 @@ export function snapToBars(frames: number[], bars: number[]): number[] {
 }
 
 /** O plano do vídeo a partir dos props (com o ritmo da música, se estiver ligado e for detetado). */
-export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'music' | 'syncToMusic'>): VideoPlan {
+export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'music' | 'syncToMusic' | 'cut'>): VideoPlan {
   const m = p.music
   const sync = p.syncToMusic && m && beatUsable(m.beat)
     ? { beats: beatTimes(m.beat, m.durationInSeconds), bars: barTimes(m.beat, m.durationInSeconds) }
     : null
-  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync)
+  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync, p.cut ?? 'full')
 }
 
 /** "2:37" */

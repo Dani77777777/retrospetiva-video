@@ -1,11 +1,12 @@
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion'
 import type { HighlightTopEntry } from '../../shared/highlights'
 import { podium } from '../../shared/scenes'
-import { Avatar, Confetti, Counter, Name, SceneTitle, SectionPill, Stage, useBeats, useEnter, useVideo } from '../components'
+import { Avatar, Confetti, Counter, Name, SceneTitle, SectionPill, Stage, useBeats, useEnter, useLayout, useVideo } from '../components'
 import { C, DISPLAY, PODIUM_STYLE } from '../theme'
 
-const PEDESTAL_H = [280, 205, 155]
-const AVATAR = [220, 180, 175]
+// [1.º, 2.º, 3.º] deitado / ao alto (no vertical há mais altura e menos largura).
+const PEDESTAL_H = { landscape: [280, 205, 155], portrait: [500, 390, 300] }
+const AVATAR = { landscape: [220, 180, 175], portrait: [280, 220, 210] }
 
 /**
  * 7. Pódio: revela o 3.º, depois o 2.º, faz uma pausa de suspense e mostra o 1.º.
@@ -40,11 +41,12 @@ export function Podio({ frames }: { frames: number }) {
   const pedestals = useEnter(B.beat(Math.round(frames * 0.05)), 18)
   const dim = interpolate(frame, [suspenseStart, suspenseStart + 15, firstAt, firstAt + 10], [0, 0.8, 0.8, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   const order = [1, 0, 2].filter((i) => i < n)
+  const { pick } = useLayout()
 
   return (
     <Stage seed="podio" tag={false} glow={interpolate(frame, [firstAt, firstAt + 20], [1, 1.8], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}>
       <SceneTitle kicker="O grande final" title={`O pódio de ${year}`} align="center" />
-      <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 36, marginBottom: -150, marginTop: 30 }}>
+      <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: pick(36, 18), marginBottom: pick(-150, -230), marginTop: 30 }}>
         {order.map((place) => (
           <Column key={place} place={place} entry={top[place]} revealAt={at(place)} rise={pedestals} />
         ))}
@@ -64,23 +66,26 @@ function Column({ place, entry, revealAt, rise }: { place: number; entry: Highli
   const p = useEnter(revealAt, place === 0 ? 9 : 12)
   const frame = useCurrentFrame()
   const shown = frame >= revealAt
-  const h = PEDESTAL_H[place] * rise
-  const size = AVATAR[place]
+  const { portrait, pick } = useLayout()
+  const fmt = portrait ? 'portrait' : 'landscape'
+  const h = PEDESTAL_H[fmt][place] * rise
+  const size = AVATAR[fmt][place]
+  const colW = pick(420, 300)
 
   return (
-    <div style={{ width: 420, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <div style={{ width: colW, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{ height: size + 190, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end' }}>
         {shown ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: p, transform: `translateY(${interpolate(p, [0, 1], [-120, 0])}px) scale(${0.6 + 0.4 * p})` }}>
             {place === 0 && <Crown delay={revealAt + 8} />}
             <Avatar person={entry} size={size} ring={st.ring} />
-            <Name person={entry} style={{ marginTop: 20, fontSize: place === 0 ? 52 : 42, maxWidth: 420, textAlign: 'center' }} />
+            <Name person={entry} style={{ marginTop: 20, fontSize: portrait ? (place === 0 ? 46 : 40) : place === 0 ? 52 : 42, maxWidth: colW, textAlign: 'center', ...(portrait ? { whiteSpace: 'normal', lineHeight: 1.05 } : {}) }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 8 }}>
-              <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: place === 0 ? 46 : 38, color: C.goldSoft }}>
+              <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: portrait ? (place === 0 ? 42 : 36) : place === 0 ? 46 : 38, color: C.goldSoft, whiteSpace: 'nowrap' }}>
                 <Counter value={entry.score} start={revealAt + 6} duration={35} /> pontos
               </span>
             </div>
-            {(entry.section || entry.role === 'dirigente') && <div style={{ marginTop: 10 }}><SectionPill section={entry.section} role={entry.role} size={20} /></div>}
+            {(entry.section || entry.role === 'dirigente') && <div style={{ marginTop: 10 }}><SectionPill section={entry.section} role={entry.role} size={portrait ? 19 : 20} wrap={portrait} /></div>}
           </div>
         ) : (
           <Mystery size={size} rise={rise} />
@@ -90,7 +95,7 @@ function Column({ place, entry, revealAt, rise }: { place: number; entry: Highli
         marginTop: 22, width: '100%', height: h, borderRadius: '30px 30px 0 0', background: st.pedestal,
         display: 'flex', justifyContent: 'center', paddingTop: 16, boxShadow: 'inset 0 4px 0 rgba(255,255,255,.55), 0 -10px 60px rgba(0,0,0,0.3)',
       }}>
-        <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: place === 0 ? 150 : 120, color: st.text, lineHeight: 1, opacity: rise }}>{place + 1}</span>
+        <span style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: portrait ? (place === 0 ? 140 : 110) : place === 0 ? 150 : 120, color: st.text, lineHeight: 1, opacity: rise }}>{place + 1}</span>
       </div>
     </div>
   )
@@ -120,13 +125,15 @@ function Crown({ delay }: { delay: number }) {
 
 function Suspense({ start, end }: { start: number; end: number }) {
   const frame = useCurrentFrame()
+  // Os hooks vêm todos antes do "return null" (senão o número de hooks muda a meio: erro #310).
+  const { pick } = useLayout()
   if (frame < start || frame > end + 10) return null
   const o = interpolate(frame, [start, start + 15, end - 4, end + 6], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   const dots = Math.floor((frame - start) / 12) % 4
   const beat = 1 + 0.04 * Math.max(0, Math.sin(((frame - start) / 30) * Math.PI * 2 * 2.2))
   return (
     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', opacity: o, pointerEvents: 'none' }}>
-      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 104, letterSpacing: -2, textAlign: 'center', transform: `scale(${beat})`, textShadow: '0 10px 60px rgba(0,0,0,0.7)' }}>
+      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: pick(104, 96), lineHeight: 1.05, maxWidth: pick(1700, 860), letterSpacing: -2, textAlign: 'center', transform: `scale(${beat})`, textShadow: '0 10px 60px rgba(0,0,0,0.7)' }}>
         E o 1.º lugar vai para<span style={{ color: C.gold }}>{'.'.repeat(dots)}</span><span style={{ opacity: 0 }}>{'.'.repeat(3 - dots)}</span>
       </div>
     </AbsoluteFill>

@@ -18,7 +18,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: A versão do package.json tem de ser a da tag
         run: |
           v=$(node -p "require('./package.json').version")
@@ -46,13 +46,14 @@ jobs:
             target: --mac --universal
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - name: Empacotar o projeto do vídeo e a app
         run: npm run prepackage
@@ -66,11 +67,18 @@ jobs:
       - name: Confirmar a assinatura ad-hoc e as duas arquiteturas (Mac)
         if: runner.os == 'macOS'
         run: |
-          app="release/mac-universal/Retrospetiva em Vídeo.app"
+          app=$(ls -d release/mac-universal/*.app | head -1)
+          echo "App: $app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          lipo -archs "$app/Contents/MacOS/Retrospetiva em Vídeo"
+          codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier"
+          exe=$(ls "$app/Contents/MacOS/" | head -1)
+          lipo -archs "$app/Contents/MacOS/$exe"
           ls "$app/Contents/Resources/binaries"
-      - uses: actions/upload-artifact@v4
+          for a in darwin-arm64 darwin-x64; do
+            file "$app/Contents/Resources/binaries/$a/compositor/remotion"
+            find "$app/Contents/Resources/binaries/$a/chrome-headless-shell" -name chrome-headless-shell -type f -exec file {} \;
+          done
+      - uses: actions/upload-artifact@v7
         with:
           name: instalador-${{ matrix.name }}
           path: |

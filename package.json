@@ -22,7 +22,8 @@
     "prepackage": "npm run bundle:remotion && electron-vite build",
     "dist:win": "npm run prepackage && npm run binaries:win && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run prepackage && npm run binaries:mac && electron-builder --mac --universal --publish never",
-    "icon": "node scripts/make-icon.mjs"
+    "icon": "node scripts/make-icon.mjs",
+    "lint": "oxlint src scripts"
   },
   "dependencies": {
     "@remotion/renderer": "4.0.549",
@@ -46,6 +47,7 @@
     "electron": "45.6.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "oxlint": "^1.97.0",
     "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

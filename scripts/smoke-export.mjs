@@ -78,6 +78,12 @@ try {
   console.log('Ritmo:', (await page.locator('.beat').innerText()).replace(/\s+/g, ' '))
   console.log('Duração com a música:', await page.locator('.duration').innerText())
   await page.locator('.volume input').fill('60')
+  // VERSION="Vertical curto" (ou "Vertical") exporta essa versão.
+  if (process.env.VERSION) {
+    await page.locator('.version', { hasText: process.env.VERSION }).first().click()
+    await page.waitForTimeout(800)
+    console.log(`Versão: ${process.env.VERSION} · ${await page.locator('.export-area .muted').innerText()}`)
+  }
   await page.screenshot({ path: join(testDir, 'ecra-musica.png') })
   const t0 = Date.now()
   await page.getByRole('button', { name: 'Exportar MP4' }).click()

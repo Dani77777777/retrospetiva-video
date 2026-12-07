@@ -13,6 +13,22 @@ export function useVideo(): VideoProps {
   return v
 }
 
+// ── Formato ───────────────────────────────────────────────────────────────
+
+/** Vídeo ao alto (1080×1920, Reels/WhatsApp) ou deitado (1920×1080, TV/projetor). */
+export function useLayout() {
+  const { width, height } = useVideoConfig()
+  const portrait = height > width
+  /** Escolhe o valor do formato atual. */
+  const pick = <T,>(landscape: T, portraitValue: T): T => (portrait ? portraitValue : landscape)
+  return { portrait, width, height, pick }
+}
+
+/** Versão curta (estado do WhatsApp)? */
+export function useShortCut() {
+  return useVideo().cut === 'short'
+}
+
 // ── Ritmo da música ───────────────────────────────────────────────────────
 // Batidas e inícios de compasso em fotogramas do vídeo (vazios sem sincronização),
 // e o fotograma onde começa a cena atual (para converter para tempo da cena).
@@ -203,7 +219,7 @@ export function Avatar({ person, size, ring, style }: { person: HighlightPerson;
  * Etiqueta da classe. Para os dirigentes, a "classe" é a que lideram: a etiqueta diz
  * "Dirigente dos Tições" (com contorno dourado), para não parecerem desbravadores.
  */
-export function SectionPill({ section, role, size = 22 }: { section?: string | null; role?: string | null; size?: number }) {
+export function SectionPill({ section, role, size = 22, wrap = false }: { section?: string | null; role?: string | null; size?: number; /** pode passar para duas linhas (vertical) */ wrap?: boolean }) {
   const label = SECTION_LABELS[section ?? '']
   const leader = role === 'dirigente'
   if (!label && !leader) return null
@@ -211,8 +227,9 @@ export function SectionPill({ section, role, size = 22 }: { section?: string | n
   return (
     <span style={{
       display: 'inline-block', background: label ? SECTION_COLORS[section!] : 'transparent', color: leader && !label ? C.goldSoft : C.white,
-      borderRadius: 999, padding: `${size * 0.28}px ${size * 0.75}px`, fontSize: size, fontWeight: 800, letterSpacing: size * 0.08,
-      textTransform: 'uppercase', fontFamily: BODY, lineHeight: 1, whiteSpace: 'nowrap',
+      padding: `${size * 0.28}px ${size * 0.75}px`, fontSize: size, fontWeight: 800, letterSpacing: size * 0.08,
+      textTransform: 'uppercase', fontFamily: BODY, lineHeight: wrap ? 1.2 : 1, whiteSpace: wrap ? 'normal' : 'nowrap', textAlign: 'center',
+      borderRadius: wrap ? size : 999,
       boxShadow: leader ? `inset 0 0 0 ${Math.max(2, size * 0.12)}px ${C.gold}` : undefined,
     }}>{text}</span>
   )
@@ -228,10 +245,11 @@ export const Name = ({ person, style }: { person: HighlightPerson; style?: CSSPr
 export function SceneTitle({ kicker, title, delay = 0, align = 'left' }: { kicker: string; title: ReactNode; delay?: number; align?: 'left' | 'center' }) {
   const p = useEnter(delay, 18)
   const bar = useEnter(delay + 8, 20)
+  const { pick } = useLayout()
   return (
     <div style={{ textAlign: align, opacity: p, transform: `translateY(${interpolate(p, [0, 1], [30, 0])}px)` }}>
-      <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: 8, textTransform: 'uppercase', color: C.gold }}>{kicker}</div>
-      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: 92, lineHeight: 1, letterSpacing: -2, marginTop: 10 }}>{title}</div>
+      <div style={{ fontSize: pick(30, 32), fontWeight: 800, letterSpacing: pick(8, 6), textTransform: 'uppercase', color: C.gold }}>{kicker}</div>
+      <div style={{ fontFamily: DISPLAY, fontWeight: 800, fontSize: pick(92, 96), lineHeight: 1.02, letterSpacing: -2, marginTop: 12 }}>{title}</div>
       <div style={{ width: 140 * bar, height: 9, borderRadius: 9, background: C.gold, marginTop: 24, marginLeft: align === 'center' ? 'auto' : 0, marginRight: align === 'center' ? 'auto' : 0 }} />
     </div>
   )
@@ -241,8 +259,9 @@ export function SceneTitle({ kicker, title, delay = 0, align = 'left' }: { kicke
 export function ClubTag() {
   const { club, year } = useVideo()
   const p = useEnter(4, 20)
+  const { pick } = useLayout()
   return (
-    <div style={{ position: 'absolute', left: 80, bottom: 52, display: 'flex', alignItems: 'center', gap: 18, opacity: 0.9 * p }}>
+    <div style={{ position: 'absolute', left: pick(80, 70), bottom: pick(52, 90), display: 'flex', alignItems: 'center', gap: 18, opacity: 0.9 * p }}>
       {club.logo && <Img src={club.logo} style={{ width: 58, height: 58, objectFit: 'contain' }} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: 4, textTransform: 'uppercase', color: C.gold }}>Retrospetiva {year}</span>
@@ -254,10 +273,11 @@ export function ClubTag() {
 
 /** Cena com fundo, área de conteúdo com margens e a marca do clube. */
 export function Stage({ children, seed, glow, tag = true }: { children: ReactNode; seed: string; glow?: number; tag?: boolean }) {
+  const { pick } = useLayout()
   return (
     <AbsoluteFill style={{ fontFamily: BODY, color: C.white }}>
       <Background seed={seed} glow={glow} />
-      <AbsoluteFill style={{ padding: '84px 110px 140px' }}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{ padding: pick('84px 110px 140px', '170px 70px 220px') }}>{children}</AbsoluteFill>
       {tag && <ClubTag />}
     </AbsoluteFill>
   )
