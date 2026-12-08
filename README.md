@@ -1,8 +1,83 @@
 # Retrospetiva em Vídeo
 
-App de computador (Windows e Mac) que gera o **vídeo animado da retrospetiva da época** de um clube de Desbravadores, a partir dos dados do site do clube (Supabase).
+App de computador (Windows e Mac) que gera o **vídeo animado da retrospetiva da época** de um clube de Desbravadores, a partir dos dados do site do clube (Supabase), com as **fotos dos eventos** do ano e música à escolha.
 
-- Transferir: [última versão](https://github.com/Dani77777777/retrospetiva-video/releases/latest)
-- Guia para os admins: `GUIA-INSTALACAO.md` (em breve)
+- **Transferir:** [última versão](https://github.com/Dani77777777/retrospetiva-video/releases/latest) (Windows: `RetrospetivaVideo-Setup-x.y.z.exe`; Mac: `RetrospetivaVideo-x.y.z-mac-universal.dmg`)
+- **Guia para os admins** (instalar, gerar o vídeo, fotos e IA): [GUIA-INSTALACAO.md](GUIA-INSTALACAO.md)
 
-Feita com [Electron](https://www.electronjs.org/) e [Remotion](https://www.remotion.dev/). O código desta app é MIT; o Remotion tem licença própria (gratuita para pessoas e organizações sem fins lucrativos): ver https://www.remotion.dev/license.
+## O que faz
+
+- Lê a retrospetiva da época (RPC `ranking_season_retrospective`) do site do clube. Só entra quem é da **coordenação** (`get_my_real_role() = 'coordenador'`). Épocas fechadas e a época aberta (esta com a marca **PROVISÓRIA**).
+- Três versões: **horizontal** 1920×1080 (TV/projetor, 2–3 min, ou 3–5 min com fotos), **vertical** 1080×1920 (Reels/stories) e **vertical curto** (45–58 s, para o estado do WhatsApp). MP4 H.264 + AAC, 30 fps.
+- Cenas com interruptores: Abertura, O clube em números, **O nosso ano** (fotos dos eventos), Jogos, Recordes, Melhor de cada classe, Famílias, Pódio e Fecho.
+- Música do computador (MP3/M4A), com entrada e saída suaves e, se quiseres, os cortes das cenas **acertados ao ritmo** da música.
+- Pré-visualização na app e exportação com progresso e cancelar.
+- Atualizações: automáticas no Windows; aviso de versão nova no Mac.
+
+### "O nosso ano": fotos dos eventos
+
+As fotos vêm **só do computador** (ficheiros ou pastas; JPG, PNG, WebP e HEIC do iPhone). A app guarda apenas onde estão e o evento de cada uma; nunca as envia para o site.
+
+1. **Marcar eventos:** a app sugere o evento de cada foto pela data (EXIF ou, nas fotos do WhatsApp, a data no nome do ficheiro) e o admin confirma.
+2. **Escolher para o vídeo:** a app dá uma nota a cada foto e pré-escolhe as melhores de cada evento; o admin revê sempre (ordem, capa, frase do evento).
+
+A nota tem três níveis, à escolha:
+
+| Nível | Onde corre | O que faz |
+|---|---|---|
+| **Básica** (sem IA) | No computador | Nitidez, exposição, fotos repetidas (dHash) e caras (MediaPipe BlazeFace). |
+| **IA local** (Ollama) | No computador | Se o [Ollama](https://ollama.com) já estiver instalado com um modelo de visão, a IA dá uma nota de 1 a 10 e uma razão. A app **nunca instala** o Ollama nem descarrega modelos. |
+| **IA na nuvem** | Anthropic (Claude), Google (Gemini) ou OpenAI (ChatGPT) | O mesmo, com a **chave de API do admin**. As fotos só saem do computador depois de o admin confirmar o aviso. |
+
+Com IA, a nota final é 40 % da básica + 60 % da IA. Às IA vão só as fotos candidatas de cada evento, reduzidas (1024 px na nuvem, 768 px no Ollama) e **sem EXIF nem localização**. As chaves ficam cifradas no computador (safeStorage) e só o processo principal da app as lê; nunca vão para o repositório nem para os registos.
+
+## Clubes
+
+A lista de clubes vem de [`clubs/clubs.json`](clubs/clubs.json):
+
+```json
+[
+  {
+    "nome": "Desbravadores de …",
+    "supabaseUrl": "https://xxxxxxxx.supabase.co",
+    "anonKey": "eyJ…",
+    "siteUrl": "clube.vercel.app",
+    "logo": "clube.png",
+    "fusoHorario": "Atlantic/Azores"
+  }
+]
+```
+
+`anonKey` é a chave **pública** (anon) do Supabase; **nunca** se usa a service role. `logo` (em `clubs/logos/`) e `fusoHorario` (para sugerir o evento das fotos; por omissão `Europe/Lisbon`) são opcionais. Na app, "Outro clube…" acrescenta um clube só nesse computador.
+
+## Desenvolvimento
+
+Precisa do Node.js 22+.
+
+```sh
+npm install
+npm run dev          # app em modo de desenvolvimento (tem "Usar dados de exemplo" no login)
+npm test             # testes (vitest)
+npm run typecheck    # TypeScript
+npm run lint         # oxlint (regra dos hooks do React)
+```
+
+Outros comandos:
+
+- `npm run smoke`: teste da interface com o Playwright.
+- `npm run test:ai`: testa a IA contra um **servidor falso** que imita as APIs do Ollama, da Anthropic, da Gemini e da OpenAI (`scripts/mock-ai.mjs`). Não instala nada e não usa chaves verdadeiras.
+- `node scripts/smoke-ai.mjs "<pasta com fotos>"`: a IA de ponta a ponta na app, com o mesmo servidor falso.
+- `node scripts/smoke-ouryear.mjs "<pasta com fotos>"`: importar, analisar e exportar um MP4 com fotos.
+- `npm run stills`: fotogramas de verificação em `exports/stills/` (`--portrait`, `--short`, `--fotos "<pasta>"`).
+- `npm run bundle:remotion && npm run render:test`: exportação de teste.
+
+Para testar com outros endereços de IA (ex.: o servidor falso), há as variáveis `RETRO_OLLAMA_URL`, `RETRO_ANTHROPIC_URL`, `RETRO_GEMINI_URL` e `RETRO_OPENAI_URL`.
+
+### Instaladores e versões
+
+- Local: `npm run dist:win` (NSIS x64) ou `npm run dist:mac` (dmg universal, assinatura ad-hoc).
+- Versões: muda a `version` do `package.json`, faz commit e cria a tag `vX.Y.Z`. O GitHub Actions compila o Windows e o Mac e publica no Release; as apps instaladas veem a versão nova sozinhas.
+
+## Licenças
+
+O código desta app é MIT. O [Remotion](https://www.remotion.dev/) tem licença própria (gratuita para pessoas e organizações sem fins lucrativos): ver https://www.remotion.dev/license. Para as fotos HEIC usa-se o `libheif-js` (LGPL-3.0) e, para as caras, o MediaPipe (Apache-2.0).
