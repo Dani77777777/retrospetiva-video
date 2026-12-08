@@ -4,11 +4,12 @@
 
 import { MIN_GAME_AWARD_PLAYS, SECTION_LABELS, type SeasonHighlights } from './highlights'
 
-export type SceneId = 'abertura' | 'numeros' | 'jogos' | 'recordes' | 'classes' | 'familias' | 'podio' | 'fecho'
+export type SceneId = 'abertura' | 'numeros' | 'nossoano' | 'jogos' | 'recordes' | 'classes' | 'familias' | 'podio' | 'fecho'
 
 export const SCENES: { id: SceneId; label: string; hint: string }[] = [
   { id: 'abertura', label: 'Abertura', hint: 'Logo do clube e "Retrospetiva {ano}"' },
   { id: 'numeros', label: 'O clube em números', hint: 'Membros, XP, Gold, jogos, presenças e eventos' },
+  { id: 'nossoano', label: 'O nosso ano', hint: 'As fotos dos eventos (escolhidas em "Fotos dos eventos")' },
   { id: 'jogos', label: 'Jogos', hint: 'O jogo mais jogado e quem mais jogou cada um' },
   { id: 'recordes', label: 'Recordes', hint: 'Sequências, Pergunta da Semana, VanaArca, VanaQuest e presenças' },
   { id: 'classes', label: 'Melhor de cada classe', hint: 'O melhor de cada classe, com a cor da classe' },
@@ -74,10 +75,12 @@ export function podium(h: SeasonHighlights) {
 }
 
 /** Cenas que têm dados para esta época (antes de aplicar os interruptores). */
-export function scenesWithData(h: SeasonHighlights): SceneId[] {
+/** `photosPerEvent`: número de fotos escolhidas em cada evento da cena "O nosso ano". */
+export function scenesWithData(h: SeasonHighlights, photosPerEvent: number[] = []): SceneId[] {
   const has: Record<SceneId, boolean> = {
     abertura: true,
     numeros: clubStats(h).length > 0,
+    nossoano: photosPerEvent.some((n) => n > 0),
     jogos: playedGames(h).length > 0,
     recordes: records(h).length > 0,
     classes: sectionChampions(h).length > 0,

@@ -1,7 +1,8 @@
-import { createReadStream, statSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { extname } from 'node:path'
+import { extname, join } from 'node:path'
+import { userDir } from './paths'
 import type { AddressInfo } from 'node:net'
 
 // Servidor local (só 127.0.0.1) que serve a música escolhida. Serve a pré-visualização
@@ -14,6 +15,10 @@ const TYPES: Record<string, string> = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4
 let server: Server | null = null
 let port = 0
 let current: { token: string; path: string; type: string; ext: string } | null = null
+/** Código das fotos preparadas para o vídeo (muda a cada arranque da app). */
+const photoToken = randomBytes(16).toString('hex')
+export const videoPhotosDir = () => join(userDir(), 'fotos-video')
+const PHOTO_FILE = /^[a-f0-9]{1,40}-\d{1,16}\.jpg$/
 
 function ensureServer(): Promise<number> {
   if (server) return Promise.resolve(port)
@@ -23,6 +28,16 @@ function ensureServer(): Promise<number> {
       res.setHeader('Access-Control-Allow-Headers', 'Range')
       res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges')
       if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+      // Fotos da cena "O nosso ano" (já reduzidas e com a orientação certa).
+      const f = /^\/foto\/([a-f0-9]{32})\/([^/]+)$/.exec((req.url ?? '').split('?')[0])
+      if (f) {
+        const file = join(videoPhotosDir(), f[2])
+        if (f[1] !== photoToken || !PHOTO_FILE.test(f[2]) || !existsSync(file)) { res.writeHead(404); res.end(); return }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': statSync(file).size, 'Cache-Control': 'max-age=3600' })
+        if (req.method === 'HEAD') { res.end(); return }
+        createReadStream(file).pipe(res)
+        return
+      }
       const m = /^\/musica\/([a-f0-9]{32})\.[a-z0-9]+$/.exec((req.url ?? '').split('?')[0])
       if (!current || !m || m[1] !== current.token || (req.method !== 'GET' && req.method !== 'HEAD')) {
         res.writeHead(404); res.end(); return
@@ -76,3 +91,26 @@ export function stopServingMusic() {
 }
 
 export const isMusicExtension = (path: string) => !!TYPES[extname(path).toLowerCase()]
+
+const photoFile = (id: string, mtimeMs: number) => `${id.replace(/[^a-f0-9]/g, '')}-${Math.trunc(mtimeMs)}.jpg`
+
+/** Endereços das fotos já preparadas (as que faltam não aparecem). */
+export async function videoPhotoUrls(items: { id: string; mtimeMs: number }[]): Promise<Record<string, string>> {
+  const p = await ensureServer()
+  const out: Record<string, string> = {}
+  for (const it of items) {
+    const name = photoFile(it.id, it.mtimeMs)
+    if (existsSync(join(videoPhotosDir(), name))) out[it.id] = `http://127.0.0.1:${p}/foto/${photoToken}/${name}`
+  }
+  return out
+}
+
+/** Guarda uma foto preparada (JPEG) e devolve o endereço dela. */
+export async function storeVideoPhoto(id: string, mtimeMs: number, bytes: Uint8Array): Promise<string> {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 100 || bytes.length > 15_000_000) throw new Error('Foto inválida.')
+  mkdirSync(videoPhotosDir(), { recursive: true })
+  const name = photoFile(id, mtimeMs)
+  writeFileSync(join(videoPhotosDir(), name), bytes)
+  const p = await ensureServer()
+  return `http://127.0.0.1:${p}/foto/${photoToken}/${name}`
+}

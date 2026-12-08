@@ -2,6 +2,7 @@
 // Só aparecem em desenvolvimento ou com a app aberta com --demo.
 
 import type { HighlightPerson, Retro, SeasonHighlights } from './highlights'
+import type { ClubEvent } from './photos/types'
 
 const p = (id: number, name: string, section: string, role = 'desbravador'): HighlightPerson => ({
   user_id: `demo-${id}`, name, avatar_url: null, role, section,
@@ -66,4 +67,17 @@ export function demoRetro(year: number, closed: boolean): Retro {
     ended_at: closed ? `${year + 1}-01-01T00:00:00Z` : new Date().toISOString(),
     highlights: DEMO_HIGHLIGHTS,
   }
+}
+
+/** Eventos inventados da época de exemplo (incluem o "JA" de 14 de novembro). */
+export function demoEvents(year: number): ClubEvent[] {
+  const e = (id: string, title: string, location: string, start: string, end: string | null = null): ClubEvent =>
+    ({ id: `demo-ev-${id}`, title, location, start: `${year}-${start}`, end: end ? `${year}-${end}` : null })
+  return [
+    e('abertura', 'Abertura do ano', 'Igreja de Abrantes', '01-17T15:00:00Z', '01-17T18:00:00Z'),
+    e('investidura', 'Investidura', 'Igreja de Abrantes', '03-21T15:00:00Z', '03-21T18:00:00Z'),
+    e('caminhada', 'Caminhada no Tejo', 'Parque Tejo', '05-09T08:30:00Z', '05-09T13:00:00Z'),
+    e('acampamento', 'Acampamento de verão', 'Serra da Lousã', '07-30T08:00:00Z', '08-02T15:00:00Z'),
+    e('ja', 'JA', 'Igreja', '11-14T16:00:00Z', '11-14T17:30:00Z'),
+  ]
 }

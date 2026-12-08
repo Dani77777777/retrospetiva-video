@@ -55,6 +55,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npm run test:ai
       - name: Empacotar o projeto do vídeo e a app
         run: npm run prepackage
       - name: Binários de exportação (compositor + Chrome Headless Shell)

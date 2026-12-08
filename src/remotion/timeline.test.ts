@@ -8,7 +8,7 @@ const ALL = SCENES.map((s) => s.id)
 describe('planVideo', () => {
   it('com todos os dados fica entre 2 e 3 minutos', () => {
     const p = planVideo(DEMO_HIGHLIGHTS, ALL)
-    expect(p.scenes.map((s) => s.id)).toEqual(ALL)
+    expect(p.scenes.map((s) => s.id)).toEqual(ALL.filter((id) => id !== 'nossoano')) // sem fotos, sem a cena das fotos
     expect(p.totalFrames).toBeGreaterThanOrEqual(120 * FPS)
     expect(p.totalFrames).toBeLessThanOrEqual(180 * FPS)
     expect(p.short).toBe(false)
@@ -135,5 +135,41 @@ describe('versão curta (estado do WhatsApp)', () => {
       const bars = beats.filter((_, i) => i % 4 === 0)
       expect(planVideo(DEMO_HIGHLIGHTS, ALL_IDS, { beats, bars }).totalFrames).toBeLessThanOrEqual(180 * FPS)
     }
+  })
+})
+
+describe('cena "O nosso ano" (fotos dos eventos)', () => {
+  const ALL_IDS = SCENES.map((s) => s.id)
+  it('entra a seguir aos números só com fotos, e o vídeo passa a 3–5 minutos', () => {
+    const p = planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'full', [4, 0, 3, 4])
+    expect(p.scenes.map((s) => s.id).slice(0, 3)).toEqual(['abertura', 'numeros', 'nossoano'])
+    expect(p.totalFrames).toBeGreaterThanOrEqual(180 * FPS)
+    expect(p.totalFrames).toBeLessThanOrEqual(300 * FPS)
+    expect(p.long).toBe(false)
+    expect(p.maxSeconds).toBe(300)
+  })
+  it('sem fotos (ou desligada) não entra e fica nos 2–3 minutos', () => {
+    expect(planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'full', [0, 0]).scenes.map((s) => s.id)).not.toContain('nossoano')
+    const off = planVideo(DEMO_HIGHLIGHTS, ALL_IDS.filter((id) => id !== 'nossoano'), null, 'full', [4, 4])
+    expect(off.scenes.map((s) => s.id)).not.toContain('nossoano')
+    expect(off.maxSeconds).toBe(180)
+  })
+  it('fotos a mais: passa dos 5 minutos e avisa', () => {
+    const p = planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'full', Array(20).fill(8))
+    expect(p.long).toBe(true)
+  })
+  it('a versão curta nunca leva a cena das fotos', () => {
+    expect(planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'short', [4, 4]).scenes.map((s) => s.id)).not.toContain('nossoano')
+  })
+})
+
+describe('arredondamentos', () => {
+  it('esticado até ao mínimo, nunca fica um fotograma abaixo (3:00 e não 2:59)', () => {
+    const ALL_IDS = SCENES.map((s) => s.id)
+    for (const fotos of [[1], [4], [2, 3], [4, 1, 2]]) {
+      const p = planVideo(DEMO_HIGHLIGHTS, ALL_IDS.filter((id) => !['jogos', 'recordes'].includes(id)), null, 'full', fotos)
+      if (!p.short) expect(p.totalFrames).toBeGreaterThanOrEqual(180 * FPS)
+    }
+    expect(formatDuration(planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'full', [4]).totalFrames)).not.toBe('2:59')
   })
 })

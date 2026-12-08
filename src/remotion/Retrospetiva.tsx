@@ -9,6 +9,7 @@ import type { VideoProps } from './props'
 import { C } from './theme'
 import { Abertura } from './scenes/Abertura'
 import { Numeros } from './scenes/Numeros'
+import { NossoAno } from './scenes/NossoAno'
 import { Jogos } from './scenes/Jogos'
 import { Recordes } from './scenes/Recordes'
 import { Classes } from './scenes/Classes'
@@ -19,6 +20,7 @@ import { Fecho } from './scenes/Fecho'
 const SCENE_COMPONENTS: Record<SceneId, ComponentType<{ frames: number }>> = {
   abertura: Abertura,
   numeros: Numeros,
+  nossoano: NossoAno,
   jogos: Jogos,
   recordes: Recordes,
   classes: Classes,

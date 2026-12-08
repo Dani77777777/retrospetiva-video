@@ -9,6 +9,8 @@ type Props = {
   totalFrames: number
   fileName: string
   onBusy: (busy: boolean) => void
+  /** Motivo para ainda não deixar exportar (ex.: fotos a preparar). */
+  blocked?: string | null
 }
 
 type State =
@@ -27,7 +29,7 @@ const STAGES: Record<RenderProgress['stage'], string> = {
   juntar: 'A juntar o som e o vídeo…',
 }
 
-export function ExportPanel({ videoProps, totalFrames, fileName, onBusy }: Props) {
+export function ExportPanel({ videoProps, totalFrames, fileName, onBusy, blocked }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [, tick] = useState(0)
   const startedRef = useRef(0)
@@ -68,8 +70,8 @@ export function ExportPanel({ videoProps, totalFrames, fileName, onBusy }: Props
 
   return (
     <>
-      <button type="button" className="btn primary export-btn" onClick={onExport} disabled={state.kind === 'rendering'}>
-        Exportar MP4
+      <button type="button" className="btn primary export-btn" onClick={onExport} disabled={state.kind === 'rendering' || !!blocked}>
+        {blocked ?? 'Exportar MP4'}
       </button>
       <p className="muted small center">
         {videoProps.format === 'portrait' ? '1080×1920 (vertical)' : '1920×1080'} · {formatDuration(totalFrames)} · {music ? 'com música' : 'sem música'}

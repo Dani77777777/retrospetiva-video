@@ -1,5 +1,6 @@
 // Fotogramas de verificação do vídeo com os dados de exemplo → exports/stills/.
-// Uso: node scripts/stills.mjs [--provisional] [--hide-photos] [--portrait] [--short]   (precisa de npm run bundle:remotion antes)
+// Uso: node scripts/stills.mjs [--provisional] [--hide-photos] [--portrait] [--short] [--fotos "<pasta>"]
+// (precisa de npm run bundle:remotion antes). Com --fotos, a cena "O nosso ano" leva fotos dessa pasta.
 import { build } from 'esbuild'
 import { renderStill, selectComposition } from '@remotion/renderer'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
@@ -37,11 +38,35 @@ for (const g of highlights.games) fix(g.top)
 for (const s of highlights.best_by_section) fix(s)
 for (const f of [highlights.family, ...highlights.families]) for (const m of f?.members ?? []) fix(m)
 
+/** Largura/altura de um JPEG (marcador SOF), sem bibliotecas. */
+function jpegSize(buf) {
+  let i = 2
+  while (i < buf.length) {
+    if (buf[i] !== 0xff) { i++; continue }
+    const m = buf[i + 1], len = buf.readUInt16BE(i + 2)
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) }
+    i += 2 + len
+  }
+  return { w: 4, h: 3 }
+}
+const fotosDir = process.argv.includes('--fotos') ? process.argv[process.argv.indexOf('--fotos') + 1] : null
+let ourYear = null
+if (fotosDir) {
+  const files = (await import('node:fs')).readdirSync(fotosDir).filter((f) => /^IMG-.*.jpe?g$/i.test(f))
+  const pick = (k) => files.filter((_, i) => i % 19 === k).slice(0, 4)
+  const photo = (f) => { const b = readFileSync(join(fotosDir, f)); const { w, h } = jpegSize(b); return { src: `data:image/jpeg;base64,${b.toString('base64')}`, aspect: w / h } }
+  ourYear = { events: [
+    { id: 'e1', title: 'Investidura', date: '21 de março de 2026', location: 'Igreja de Abrantes', caption: null, photos: pick(3).map(photo), cover: 0 },
+    { id: 'e2', title: 'Acampamento de verão', date: '30 de julho a 2 de agosto de 2026', location: 'Serra da Lousã', caption: 'Quatro dias de aventura e amizade.', photos: pick(7).slice(0, 3).map(photo), cover: 1 },
+    { id: 'e3', title: 'JA', date: '14 de novembro de 2026', location: 'Igreja', caption: null, photos: pick(11).map(photo), cover: 0 },
+  ] }
+}
+
 const inputProps = {
   club: { nome: 'Desbravadores de Abrantes', siteUrl: 'desbravadores-abrantes.vercel.app', logo },
   year: 2026, provisional: process.argv.includes('--provisional'), highlights, photos,
   hidePhotos: process.argv.includes('--hide-photos'), scenes: SCENES.map((s) => s.id),
-  format: portrait ? 'portrait' : 'landscape', cut: short ? 'short' : 'full',
+  format: portrait ? 'portrait' : 'landscape', cut: short ? 'short' : 'full', ourYear,
 }
 
 const serveUrl = join(root, 'resources', 'remotion-bundle')
@@ -51,6 +76,7 @@ console.log(`Duração: ${(composition.durationInFrames / 30).toFixed(1)} s · $
 
 // Onde tirar fotogramas em cada cena (fração da cena).
 const SHOTS = {
+  nossoano: [0.03, 0.075, 0.12, 0.2, 0.42, 0.55],
   abertura: [0.12, 0.6, 0.95], numeros: [0.5, 0.95], jogos: [0.25, 0.9], recordes: [0.06, 0.22, 0.95],
   classes: [0.95], familias: [0.55, 0.95], podio: [0.12, 0.3, 0.5, 0.62, 0.8, 0.97], fecho: [0.15, 0.7],
 }

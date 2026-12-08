@@ -39,6 +39,29 @@ export type VideoProps = {
   format?: Format
   /** Versão completa (2–3 min) ou curta (até 58 s). Por omissão completa. */
   cut?: 'full' | 'short'
+  /** Cena "O nosso ano": eventos da época pela ordem do calendário, com as fotos escolhidas. */
+  ourYear?: OurYear | null
+}
+
+export type OurYearPhoto = {
+  /** Endereço da foto já preparada (1920 px, orientação certa), servida pela app em 127.0.0.1. */
+  src: string
+  /** largura / altura */
+  aspect: number
+}
+
+export type OurYear = {
+  events: {
+    id: string
+    title: string
+    /** "14 de novembro de 2026" */
+    date: string
+    location: string | null
+    caption?: string | null
+    photos: OurYearPhoto[]
+    /** Índice da foto de capa em `photos`. */
+    cover: number
+  }[]
 }
 
 export const EMPTY_PROPS: VideoProps = {

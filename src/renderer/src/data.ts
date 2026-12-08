@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { avatarUrls, type Retro } from '../../shared/highlights'
 import { errorMessage, isNetworkError, OFFLINE_MSG } from './errors'
 import { photosToDataUrls } from './photos'
+import type { ClubEvent } from '../../shared/photos/types'
 
 export type Season = { year: number; closed: boolean }
 
@@ -50,4 +51,22 @@ export async function loadPhotos(r: Retro): Promise<Record<string, string>> {
   const urls = avatarUrls(r.highlights)
   if (urls.length === 0) return {}
   return photosToDataUrls(urls)
+}
+
+/**
+ * Eventos da época (tabela public.events do site), por ordem do calendário.
+ * A coordenação vê todos (política "View relevant events").
+ */
+export async function loadEvents(sb: SupabaseClient, r: Pick<Retro, 'year' | 'started_at' | 'ended_at'>): Promise<ClubEvent[]> {
+  const from = r.started_at ?? `${r.year}-01-01T00:00:00Z`
+  const { data, error } = await sb
+    .from('events')
+    .select('id, title, location, start_at, end_at')
+    .gte('start_at', from)
+    .lt('start_at', r.ended_at)
+    .order('start_at', { ascending: true })
+  if (error) throw new Error(friendly(error, 'events'))
+  return ((data as { id: string; title: string; location: string | null; start_at: string; end_at: string | null }[]) ?? []).map((e) => ({
+    id: e.id, title: e.title, location: e.location, start: e.start_at, end: e.end_at,
+  }))
 }

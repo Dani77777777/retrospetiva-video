@@ -9,6 +9,8 @@ export type ClubFileEntry = {
   logo?: string
   /** Endereço do site, mostrado no fecho do vídeo (ex.: desbravadores-abrantes.vercel.app). */
   siteUrl?: string
+  /** Fuso horário dos eventos (por omissão Europe/Lisbon; ex.: Atlantic/Azores). */
+  fusoHorario?: string
 }
 
 /** Clube pronto a usar na interface. */
@@ -25,6 +27,8 @@ export type Club = {
   genericLogo: boolean
   /** true = acrescentado em "Outro clube..." (guardado neste computador). */
   custom: boolean
+  /** Fuso horário dos eventos do clube. */
+  timeZone: string
 }
 
 export type CustomClubInput = {
@@ -53,6 +57,10 @@ export type RenderProgress = {
 }
 
 export type MusicFile = { url: string; name: string }
+
+export type { PhotoEntry, PhotoLibrary } from './photos/types'
+import type { PhotoEntry, PhotoLibrary } from './photos/types'
+import type { AiConfig, AiModels, AiProvider, AiReply, AiResult, CloudProvider } from './photos/ai'
 
 export type UpdateStatus =
   | { kind: 'idle' }
@@ -101,6 +109,39 @@ export type Api = {
     install(): Promise<boolean>
     /** Mac: abre a página de transferência da versão nova. */
     openDownload(): Promise<void>
+  }
+  photos: {
+    load(clubId: string, year: number): Promise<{ library: PhotoLibrary; missing: string[] }>
+    save(library: PhotoLibrary): Promise<void>
+    /** Janela para escolher ficheiros / pastas; devolve os caminhos das fotos. */
+    pickFiles(): Promise<string[]>
+    pickFolders(): Promise<string[]>
+    /** Lê tamanho, data e EXIF das fotos. */
+    scan(paths: string[]): Promise<PhotoEntry[]>
+    onScanProgress(cb: (done: number, total: number) => void): () => void
+    saveThumb(id: string, mtimeMs: number, bytes: Uint8Array): Promise<void>
+    /** Fotos já preparadas para o vídeo: id → endereço. */
+    videoUrls(items: { id: string; mtimeMs: number }[]): Promise<Record<string, string>>
+    /** Guarda uma foto preparada (JPEG 1920 px) e devolve o endereço. */
+    storeVideoPhoto(id: string, mtimeMs: number, bytes: Uint8Array): Promise<string>
+  }
+  /** IA para escolher as fotos. As chaves ficam no processo principal: aqui só se sabe se existem. */
+  ai: {
+    getConfig(): Promise<AiConfig>
+    setConfig(patch: Partial<AiConfig>): Promise<AiConfig>
+    /** Que serviços têm chave guardada. */
+    keys(): Promise<Record<CloudProvider, boolean>>
+    /** Testa a chave (lista os modelos, sem enviar fotos) e guarda-a só se funcionar. */
+    setKey(provider: CloudProvider, key: string): Promise<AiModels>
+    removeKey(provider: CloudProvider): Promise<void>
+    models(provider: CloudProvider): Promise<AiModels>
+    /** Ollama neste computador: está aberto? que modelos de visão tem? (nunca instala nada) */
+    ollama(): Promise<{ running: boolean; models: string[]; others: string[] }>
+    /** Avalia uma foto (JPEG já reduzido). runId agrupa os pedidos de uma avaliação, para cancelar. */
+    score(runId: string, provider: AiProvider, model: string, jpeg: Uint8Array, event: { title: string; date?: string | null }): Promise<AiResult<AiReply>>
+    caption(runId: string, provider: AiProvider, model: string, jpegs: Uint8Array[], event: { title: string; date?: string | null; location?: string | null }): Promise<AiResult<string>>
+    cancel(runId: string): Promise<void>
+    endRun(runId: string): Promise<void>
   }
   openExternal(url: string): Promise<void>
 }

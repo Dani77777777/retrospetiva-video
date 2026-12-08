@@ -23,6 +23,17 @@ function imageToDataUrl(file: string): string | null {
   return img.toDataURL()
 }
 
+function validTimeZone(tz: string | undefined): string | null {
+  if (!tz) return null
+  try {
+    new Intl.DateTimeFormat('pt-PT', { timeZone: tz })
+    return tz
+  } catch {
+    console.error('fusoHorario inválido no clubs.json:', tz)
+    return null
+  }
+}
+
 let genericCache: string | null = null
 function genericLogo(): string {
   if (genericCache === null) genericCache = imageToDataUrl(join(clubsDir(), 'logos', GENERIC_LOGO)) ?? ''
@@ -40,6 +51,7 @@ function toClub(entry: ClubFileEntry, id: string, custom: boolean, logoFile: str
     logoDataUrl: own ?? genericLogo(),
     genericLogo: !own,
     custom,
+    timeZone: validTimeZone(entry.fusoHorario) ?? 'Europe/Lisbon',
   }
 }
 

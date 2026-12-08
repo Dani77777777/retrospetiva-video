@@ -12,6 +12,12 @@ import { errorMessage } from '../errors'
 import type { Source } from '../App'
 import { MusicPanel, type Music } from './MusicPanel'
 import { ExportPanel } from './ExportPanel'
+import { PhotosScreen } from '../photos/PhotosScreen'
+import { usePhotos } from '../photos/usePhotos'
+import { useVideoPhotos } from '../photos/useVideoPhotos'
+import { formatEventDate } from '../../../shared/photos/dates'
+import type { PhotoEntry } from '../../../shared/photos/types'
+import type { OurYear } from '../../../remotion/props'
 
 type Props = {
   club: Club
@@ -53,6 +59,7 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
   const [prefs, setPrefs] = useState<Prefs>(readPrefs)
   const [music, setMusic] = useState<Music | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [tab, setTab] = useState<'video' | 'fotos'>('video')
 
   useEffect(() => { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)) }, [prefs])
 
@@ -100,7 +107,36 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
     return () => { cancelled = true }
   }, [year, seasons, source])
 
-  const withData = useMemo(() => (data ? scenesWithData(data.retro.highlights) : []), [data])
+  // Fotos dos eventos (cena "O nosso ano"): as escolhidas de cada evento, pela ordem do calendário.
+  const photos = usePhotos(club, source, data?.retro ?? null)
+  const chosenByEvent = useMemo(() => {
+    const lib = photos.library
+    if (!lib || !photos.events) return []
+    const byId = new Map(lib.photos.map((p) => [p.id, p]))
+    return photos.events.map((e) => {
+      const sel = lib.selection[e.id]
+      const list = (sel?.chosen ?? []).map((id) => byId.get(id)).filter((p): p is PhotoEntry => !!p && p.eventId === e.id && !photos.missing.has(p.id))
+      return { event: e, photos: list, cover: sel?.cover ?? null, caption: sel?.caption ?? null }
+    })
+  }, [photos.library, photos.events, photos.missing])
+  const allChosen = useMemo(() => chosenByEvent.flatMap((x) => x.photos), [chosenByEvent])
+  const prepared = useVideoPhotos(allChosen)
+  const ourYear: OurYear | null = useMemo(() => {
+    const events = chosenByEvent
+      .map((x) => {
+        const ready = x.photos.filter((p) => prepared.ready[p.id])
+        return {
+          id: x.event.id, title: x.event.title, date: formatEventDate(x.event, club.timeZone), location: x.event.location, caption: x.caption,
+          photos: ready.map((p) => ({ src: prepared.ready[p.id].url, aspect: prepared.ready[p.id].aspect })),
+          cover: Math.max(0, ready.findIndex((p) => p.id === x.cover)),
+        }
+      })
+      .filter((e) => e.photos.length)
+    return events.length ? { events } : null
+  }, [chosenByEvent, prepared.ready, club.timeZone])
+  const photosPerEvent = useMemo(() => (ourYear?.events ?? []).map((e) => e.photos.length), [ourYear])
+
+  const withData = useMemo(() => (data ? scenesWithData(data.retro.highlights, photosPerEvent) : []), [data, photosPerEvent])
   const enabled = useMemo(() => SCENES.map((s) => s.id).filter((id) => id === 'abertura' || !prefs.off.includes(id)), [prefs.off])
 
   const videoProps: VideoProps | null = useMemo(() => {
@@ -117,8 +153,9 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
       syncToMusic: prefs.sync,
       format: prefs.version === 'landscape' ? 'landscape' : 'portrait',
       cut: prefs.version === 'short' ? 'short' : 'full',
+      ourYear,
     }
-  }, [data, club, enabled, prefs.hidePhotos, prefs.volume, prefs.sync, prefs.version, music])
+  }, [data, club, enabled, prefs.hidePhotos, prefs.volume, prefs.sync, prefs.version, music, ourYear])
   // O mesmo plano que o vídeo usa (com os cortes no compasso, se a música estiver sincronizada).
   const plan = useMemo(() => (videoProps ? planForProps(videoProps) : null), [videoProps])
 
@@ -175,7 +212,16 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
 
         {loading && <section className="panel"><p className="muted">A carregar os dados da época e as fotos…</p></section>}
 
-        {data && videoProps && plan && (
+        {data && (
+          <div className="tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'video'} className={`tab ${tab === 'video' ? 'active' : ''}`} onClick={() => setTab('video')}>Vídeo</button>
+            <button type="button" role="tab" aria-selected={tab === 'fotos'} className={`tab ${tab === 'fotos' ? 'active' : ''}`} onClick={() => setTab('fotos')} disabled={exporting}>Fotos dos eventos</button>
+          </div>
+        )}
+
+        {data && tab === 'fotos' && <PhotosScreen club={club} photos={photos} />}
+
+        {data && videoProps && plan && tab === 'video' && (
           <div className="two-cols">
             <div className="stack">
             <section className="panel">
@@ -262,12 +308,24 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
               </div>
               {plan.short && plan.cut === 'full' && (
                 <p className="alert warn">
-                  Com estas cenas o vídeo dura {formatDuration(plan.totalFrames)}, menos de {MIN_SECONDS / 60} minutos: não há dados
+                  Com estas cenas o vídeo dura {formatDuration(plan.totalFrames)}, menos de {(plan.maxSeconds === 300 ? 180 : MIN_SECONDS) / 60} minutos: não há dados
                   suficientes para mais (liga mais cenas, se houver).
                 </p>
               )}
+              {plan.long && (
+                <p className="alert warn">
+                  Com as fotos escolhidas o vídeo dura {formatDuration(plan.totalFrames)}, mais de {plan.maxSeconds / 60} minutos.
+                  Escolhe menos fotos por evento (em Fotos dos eventos → 2. Escolher para o vídeo) ou desliga algumas cenas.
+                </p>
+              )}
+              {prepared.progress && (
+                <p className="muted small">A preparar as fotos para o vídeo… {prepared.progress.done} de {prepared.progress.total}</p>
+              )}
+              {prepared.errors.length > 0 && (
+                <p className="alert warn small">{prepared.errors.length} {prepared.errors.length === 1 ? 'foto não abriu e fica' : 'fotos não abriram e ficam'} fora do vídeo: {prepared.errors.slice(0, 3).join(' · ')}</p>
+              )}
               <div className="export-area">
-                <ExportPanel videoProps={videoProps} totalFrames={plan.totalFrames} fileName={fileName} onBusy={setExporting} />
+                <ExportPanel videoProps={videoProps} totalFrames={plan.totalFrames} fileName={fileName} onBusy={setExporting} blocked={prepared.progress ? 'A preparar as fotos…' : null} />
               </div>
             </section>
           </div>

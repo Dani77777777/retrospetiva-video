@@ -13,6 +13,7 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:ai": "node scripts/test-ai.mjs",
     "bundle:remotion": "node scripts/bundle-remotion.mjs",
     "render:test": "node scripts/test-render.mjs",
     "smoke": "electron-vite build && node scripts/smoke-ui.mjs",
@@ -26,8 +27,12 @@
     "lint": "oxlint src scripts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@mediapipe/tasks-vision": "^1.3.0",
     "@remotion/renderer": "4.0.549",
     "electron-updater": "^6.8.11",
+    "exifr": "^7.1.3",
+    "libheif-js": "^1.23.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.549"

@@ -44,6 +44,34 @@ const api: Api = {
     install: () => ipcRenderer.invoke('update:install'),
     openDownload: () => ipcRenderer.invoke('update:openDownload'),
   },
+  photos: {
+    load: (clubId, year) => ipcRenderer.invoke('photos:load', clubId, year),
+    save: (library) => ipcRenderer.invoke('photos:save', library),
+    pickFiles: () => ipcRenderer.invoke('photos:pickFiles'),
+    pickFolders: () => ipcRenderer.invoke('photos:pickFolders'),
+    scan: (paths) => ipcRenderer.invoke('photos:scan', paths),
+    onScanProgress: (cb) => {
+      const listener = (_e: IpcRendererEvent, done: number, total: number) => cb(done, total)
+      ipcRenderer.on('photos:scanProgress', listener)
+      return () => { ipcRenderer.removeListener('photos:scanProgress', listener) }
+    },
+    saveThumb: (id, mtimeMs, bytes) => ipcRenderer.invoke('photos:saveThumb', id, mtimeMs, bytes),
+    videoUrls: (items) => ipcRenderer.invoke('photos:videoUrls', items),
+    storeVideoPhoto: (id, mtimeMs, bytes) => ipcRenderer.invoke('photos:storeVideoPhoto', id, mtimeMs, bytes),
+  },
+  ai: {
+    getConfig: () => ipcRenderer.invoke('ai:getConfig'),
+    setConfig: (patch) => ipcRenderer.invoke('ai:setConfig', patch),
+    keys: () => ipcRenderer.invoke('ai:keys'),
+    setKey: (provider, key) => ipcRenderer.invoke('ai:setKey', provider, key),
+    removeKey: (provider) => ipcRenderer.invoke('ai:removeKey', provider),
+    models: (provider) => ipcRenderer.invoke('ai:models', provider),
+    ollama: () => ipcRenderer.invoke('ai:ollama'),
+    score: (runId, provider, model, jpeg, event) => ipcRenderer.invoke('ai:score', runId, provider, model, jpeg, event),
+    caption: (runId, provider, model, jpegs, event) => ipcRenderer.invoke('ai:caption', runId, provider, model, jpegs, event),
+    cancel: (runId) => ipcRenderer.invoke('ai:cancel', runId),
+    endRun: (runId) => ipcRenderer.invoke('ai:endRun', runId),
+  },
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
 }
 

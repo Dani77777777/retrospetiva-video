@@ -64,7 +64,9 @@ export function startUpdates(webContents: WebContents) {
 
 export function installUpdate(): boolean {
   if (status.kind !== 'ready' || isRendering()) return false
-  setImmediate(() => autoUpdater.quitAndInstall(false, true))
+  // Silencioso (/S): sem isto o instalador "assistido" mostraria o assistente todo outra vez.
+  // Depois de instalar, volta a abrir a app.
+  setImmediate(() => autoUpdater.quitAndInstall(true, true))
   return true
 }
 

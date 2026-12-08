@@ -3,9 +3,13 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { listClubs, pickedLogoPreview, removeCustomClub, saveCustomClub } from './clubs'
 import { downloadImage } from './images'
-import { isMusicExtension, serveMusic, stopServingMusic } from './media-server'
+import { isMusicExtension, serveMusic, stopServingMusic, storeVideoPhoto, videoPhotoUrls } from './media-server'
 import { cancelRender, isRendering, renderVideo } from './render'
 import { sessionGet, sessionRemove, sessionSet, updateSettings } from './store'
+import { handlePhotoScheme, registerPhotoScheme, saveThumb } from './photos/protocol'
+import { loadLibrary, saveLibrary } from './photos/store'
+import { pickPhotoFiles, pickPhotoFolders, scanPhotos } from './photos/files'
+import { registerAiIpc } from './ai'
 import { currentUpdateStatus, installUpdate, openDownload, startUpdates } from './updates'
 import type { AppInfo, CustomClubInput, MusicFile } from '../shared/types'
 
@@ -22,6 +26,9 @@ app.userAgentFallback = app.userAgentFallback
   .replace(/[^\x20-\x7e]/g, '')
 
 const demo = !app.isPackaged || process.argv.includes('--demo')
+
+// Protocolo das fotos dos eventos (tem de ser registado antes de a app estar pronta).
+registerPhotoScheme()
 
 let win: BrowserWindow | null = null
 
@@ -152,6 +159,28 @@ function registerIpc() {
   })
   ipcMain.handle('render:cancel', () => cancelRender())
 
+  // ── Fotos dos eventos ───────────────────────────────────────────────────
+  ipcMain.handle('photos:load', (_e, clubId: unknown, year: unknown) => loadLibrary(str(clubId), Number(year)))
+  ipcMain.handle('photos:save', (_e, lib: unknown) => saveLibrary(lib as Parameters<typeof saveLibrary>[0]))
+  ipcMain.handle('photos:pickFiles', () => pickPhotoFiles(win))
+  ipcMain.handle('photos:pickFolders', () => pickPhotoFolders(win))
+  ipcMain.handle('photos:scan', (e, paths: unknown) =>
+    scanPhotos(Array.isArray(paths) ? paths.map(str).filter(Boolean) : [], (done, total) => {
+      if (!e.sender.isDestroyed()) e.sender.send('photos:scanProgress', done, total)
+    }))
+  ipcMain.handle('photos:videoUrls', (_e, items: unknown) =>
+    videoPhotoUrls(Array.isArray(items) ? items.map((x) => ({ id: str(x?.id), mtimeMs: Number(x?.mtimeMs) })) : []))
+  ipcMain.handle('photos:storeVideoPhoto', (_e, id: unknown, mtime: unknown, bytes: unknown) => {
+    if (!(bytes instanceof Uint8Array)) throw new Error('Foto inválida.')
+    return storeVideoPhoto(str(id), Number(mtime), bytes)
+  })
+  ipcMain.handle('photos:saveThumb', (_e, id: unknown, mtime: unknown, bytes: unknown) => {
+    if (bytes instanceof Uint8Array) saveThumb(str(id), Number(mtime), bytes)
+  })
+
+  // ── IA (níveis 2 e 3 da seleção das fotos) ─────────────────────────────
+  registerAiIpc()
+
   // ── Atualizações ────────────────────────────────────────────────────────
   ipcMain.handle('update:status', () => currentUpdateStatus())
   ipcMain.handle('update:install', () => installUpdate())
@@ -172,6 +201,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
   app.whenReady().then(() => {
+    handlePhotoScheme()
     registerIpc()
     createWindow()
     app.on('activate', () => {
