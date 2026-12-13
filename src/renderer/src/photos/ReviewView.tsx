@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ClubEvent, PhotoEntry, PhotoLibrary } from '../../../shared/photos/types'
+import { isVideo, maxVideos, type ClubEvent, type PhotoEntry, type PhotoLibrary, type VideoClip } from '../../../shared/photos/types'
 import { formatEventDate } from '../../../shared/photos/dates'
 import { autoSelect, eventPhotos, setSelection } from '../../../shared/photos/library'
 import { FLAG_LABELS, scoreEvent, type Scored } from '../../../shared/photos/score'
@@ -8,6 +8,23 @@ import { analysePhotos, needsAnalysis } from './analysis'
 import { runAiScoring, suggestEventCaption, type AiTarget } from './ai'
 import { AiPanel, useAiSettings, type AiChoice } from './AiPanel'
 import { Thumb } from './Thumb'
+import { VideoTrim } from './VideoTrim'
+import { formatSeconds, needsVideoAnalysis, resolveClip, videoScore } from '../../../shared/photos/video'
+import type { VideoFaces } from '../../../shared/photos/types'
+
+/** Caras nas imagens de um vídeo (num worker, com o detetor das fotos). */
+function findVideoFaces(id: string, frames: { t: number; jpg: Uint8Array }[]): Promise<VideoFaces | null> {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./videoFaces.worker.ts', import.meta.url), { type: 'module' })
+    w.onmessage = (ev: MessageEvent<{ faces?: VideoFaces | null; error?: string }>) => {
+      w.terminate()
+      if (ev.data.error) reject(new Error(ev.data.error))
+      else resolve(ev.data.faces ?? null)
+    }
+    w.onerror = (e) => { w.terminate(); reject(new Error(e.message)) }
+    w.postMessage({ id, frames })
+  })
+}
 
 type Props = {
   library: PhotoLibrary
@@ -19,7 +36,7 @@ type Props = {
 
 const fmtScore = (n: number) => n.toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-/** Escolher as fotos de cada evento para o vídeo (nível 1 + revisão do admin). */
+/** Escolher as fotos e os vídeos de cada evento para o vídeo (nível 1 + revisão do admin). */
 export function ReviewView({ library, events, missing, timeZone, update }: Props) {
   const withPhotos = useMemo(() => events.filter((e) => library.photos.some((p) => p.eventId === e.id)), [events, library.photos])
   const [eventId, setEventId] = useState<string | null>(withPhotos[0]?.id ?? null)
@@ -33,35 +50,57 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
   /** Aviso antes de enviar fotos para a nuvem. */
   const [confirm, setConfirm] = useState<{ count: number; what: string; choice: AiChoice; go: () => void } | null>(null)
   const [captionBusy, setCaptionBusy] = useState(false)
+  /** Vídeo aberto no editor do trecho. */
+  const [trimId, setTrimId] = useState<string | null>(null)
 
   useEffect(() => { if (!eventId || !withPhotos.some((e) => e.id === eventId)) setEventId(withPhotos[0]?.id ?? null) }, [withPhotos, eventId])
 
-  const pending = useMemo(() => library.photos.filter((p) => p.eventId && !missing.has(p.id) && needsAnalysis(p)), [library.photos, missing])
+  const pending = useMemo(() => library.photos.filter((p) => p.eventId && !missing.has(p.id) && !isVideo(p) && needsAnalysis(p)), [library.photos, missing])
+  const pendingVideos = useMemo(() => library.photos.filter((p) => p.eventId && !missing.has(p.id) && needsVideoAnalysis(p)), [library.photos, missing])
+  const pendingCount = pending.length + pendingVideos.length
 
   const analyse = async () => {
-    if (!pending.length || run) return
+    if (!pendingCount || run) return
     const ctrl = new AbortController()
     abort.current = ctrl
-    setRun({ done: 0, total: pending.length, errors: 0 })
-    let errors = 0
+    const total = pendingCount
+    setRun({ done: 0, total, errors: 0 })
+    let errors = 0, videoErrors = 0, done = 0
     await analysePhotos(pending, {
       signal: ctrl.signal,
       onResult: (id, a) => {
         if (!a) { errors++; return }
         update((lib) => ({ ...lib, photos: lib.photos.map((p) => (p.id === id ? { ...p, analysis: a } : p)) }))
       },
-      onProgress: (done, total) => setRun({ done, total, errors }),
+      onProgress: (d) => { done = d; setRun({ done, total, errors }) },
     })
+    // Vídeos: um de cada vez no processo principal (só os fotogramas-chave nos vídeos pesados).
+    for (const v of pendingVideos) {
+      if (ctrl.signal.aborted) break
+      try {
+        const r = await window.api.videos.analyse(v.id)
+        const faces = r.frames.length ? await findVideoFaces(v.id, r.frames).catch(() => null) : null
+        const a = faces ? { ...r.analysis, faces } : r.analysis
+        update((lib) => ({ ...lib, photos: lib.photos.map((p) => (p.id === v.id ? { ...p, videoAnalysis: a } : p)) }))
+      } catch {
+        if (!ctrl.signal.aborted) videoErrors++
+      }
+      setRun({ done: ++done, total, errors: errors + videoErrors })
+    }
     setRun(null)
     abort.current = null
     // Pré-seleção nos eventos em que o admin ainda não mexeu.
     update((lib) => autoSelect(lib, events.map((e) => e.id)))
-    if (ctrl.signal.aborted) setMsg('Análise cancelada. As fotos já analisadas ficam guardadas.')
-    else if (errors) setMsg(`${errors} ${errors === 1 ? 'foto não abriu' : 'fotos não abriram'} (formato não suportado ou ficheiro estragado).`)
+    const parts: string[] = []
+    if (ctrl.signal.aborted) parts.push('Análise cancelada. O que já foi analisado fica guardado.')
+    if (errors) parts.push(`${errors} ${errors === 1 ? 'foto não abriu' : 'fotos não abriram'} (formato não suportado ou ficheiro estragado).`)
+    if (videoErrors) parts.push(`${videoErrors} ${videoErrors === 1 ? 'vídeo não abriu' : 'vídeos não abriram'}.`)
+    if (parts.length) setMsg(parts.join(' '))
   }
+  const cancelAnalysis = () => { abort.current?.abort(); void window.api.videos.cancelAnalysis() }
 
   // Analisar sozinho ao abrir, se houver fotos por analisar.
-  useEffect(() => { if (pending.length && !run) void analyse() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (pendingCount && !run) void analyse() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { abort.current?.abort(); aiAbort.current?.abort() }, [])
 
   // Fotos para a IA: as candidatas e as escolhidas de cada evento, ainda sem nota deste modelo.
@@ -116,12 +155,19 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
   }
 
   const event = withPhotos.find((e) => e.id === eventId) ?? null
-  const photos = useMemo(() => (event ? eventPhotos(library, event.id) : []), [library, event])
+  const all = useMemo(() => (event ? eventPhotos(library, event.id) : []), [library, event])
+  const photos = useMemo(() => all.filter((p) => !isVideo(p)), [all])
+  const videos = useMemo(() => all.filter((p) => isVideo(p)), [all])
   const scored = useMemo(() => scoreEvent(photos, library.settings.maxCandidates), [photos, library.settings.maxCandidates])
   const sel = (event && library.selection[event.id]) || { chosen: [], cover: null }
   const max = library.settings.maxPerEvent
-  const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos])
+  const maxV = maxVideos(library)
+  const byId = useMemo(() => new Map(all.map((p) => [p.id, p])), [all])
   const chosen = sel.chosen.map((id) => byId.get(id)).filter((p): p is PhotoEntry => !!p)
+  const chosenPhotos = chosen.filter((p) => !isVideo(p))
+  const chosenVideos = chosen.filter((p) => isVideo(p))
+  const otherVideos = videos.filter((v) => !sel.chosen.includes(v.id)).sort((a, b) => (videoScore(b) ?? -1) - (videoScore(a) ?? -1))
+  const trimming = trimId ? byId.get(trimId) ?? null : null
   const sorted = (list: PhotoEntry[]) => list.sort((a, b) => scored.get(b.id)!.score - scored.get(a.id)!.score)
   const candidates = sorted(photos.filter((p) => scored.get(p.id)?.candidate && !sel.chosen.includes(p.id)))
   const rejected = sorted(photos.filter((p) => scored.get(p.id)?.flags.length && !sel.chosen.includes(p.id)))
@@ -131,11 +177,11 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
   const setSel = (chosenIds: string[], cover = sel.cover) => event && update((lib) => setSelection(lib, event.id, { chosen: chosenIds, cover }))
   const setCaption = (caption: string) => event && update((lib) => ({ ...lib, selection: { ...lib.selection, [event.id]: { ...(lib.selection[event.id] ?? { chosen: [] }), caption: caption || null } } }))
   const suggestCaption = (choice: AiChoice) => {
-    if (!event || !chosen.length) return
-    withConsent(choice, Math.min(3, chosen.length), 'para sugerir a frase deste evento', async () => {
+    if (!event || !chosenPhotos.length) return
+    withConsent(choice, Math.min(3, chosenPhotos.length), 'para sugerir a frase deste evento', async () => {
       setCaptionBusy(true)
       setMsg(null)
-      const ordered = [...chosen].sort((a, b) => (a.id === sel.cover ? -1 : b.id === sel.cover ? 1 : 0))
+      const ordered = [...chosenPhotos].sort((a, b) => (a.id === sel.cover ? -1 : b.id === sel.cover ? 1 : 0))
       const r = await suggestEventCaption(ordered, { title: event.title, date: formatEventDate(event, timeZone), location: event.location }, choice.provider, choice.model)
       setCaptionBusy(false)
       if (r.ok) setCaption(r.value)
@@ -143,9 +189,17 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
     })
   }
   const add = (id: string) => {
-    if (sel.chosen.length >= max) { setMsg(`No máximo ${max} fotos por evento. Tira uma primeiro (ou muda o máximo).`); return }
+    const video = byId.get(id) && isVideo(byId.get(id)!)
+    if (video && chosenVideos.length >= maxV) { setMsg(`No máximo ${maxV} ${maxV === 1 ? 'vídeo' : 'vídeos'} por evento. Tira um primeiro (ou muda o máximo).`); return }
+    if (!video && chosenPhotos.length >= max) { setMsg(`No máximo ${max} fotos por evento. Tira uma primeiro (ou muda o máximo).`); return }
     setMsg(null)
     setSel([...sel.chosen, id])
+  }
+  /** Muda o trecho (ou o som) de um vídeo. */
+  const setClip = (id: string, clip: VideoClip) => update((lib) => ({ ...lib, photos: lib.photos.map((p) => (p.id === id ? { ...p, clip } : p)) }))
+  const toggleSound = (p: PhotoEntry) => {
+    const c = resolveClip(p)
+    if (c) setClip(p.id, { ...c, sound: !c.sound, manual: p.clip?.manual })
   }
   const remove = (id: string) => setSel(sel.chosen.filter((x) => x !== id))
   const move = (id: string, to: number) => {
@@ -161,12 +215,17 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
         <h2>Eventos</h2>
         {withPhotos.length === 0 && <p className="muted small">Ainda não há fotos marcadas em nenhum evento. Volta a "1. Marcar eventos".</p>}
         {withPhotos.map((e) => {
-          const n = library.photos.filter((p) => p.eventId === e.id).length
-          const k = library.selection[e.id]?.chosen.length ?? 0
+          const list = library.photos.filter((p) => p.eventId === e.id)
+          const nv = list.filter((p) => isVideo(p)).length
+          const n = list.length - nv
+          const ids = new Set(list.filter((p) => isVideo(p)).map((p) => p.id))
+          const ch = library.selection[e.id]?.chosen ?? []
+          const kv = ch.filter((id) => ids.has(id)).length
+          const k = ch.length - kv
           return (
             <button key={e.id} type="button" className={`filter ${e.id === eventId ? 'active' : ''}`} onClick={() => setEventId(e.id)}>
-              <span className="filter-label">{e.title}<span className="filter-sub">{formatEventDate(e, timeZone)} · {n} {n === 1 ? 'foto' : 'fotos'}</span></span>
-              <span className={`filter-n ${k ? 'ok' : ''}`}>{k}/{max}</span>
+              <span className="filter-label">{e.title}<span className="filter-sub">{formatEventDate(e, timeZone)} · {n} {n === 1 ? 'foto' : 'fotos'}{nv ? ` · ${nv} ${nv === 1 ? 'vídeo' : 'vídeos'}` : ''}</span></span>
+              <span className={`filter-n ${k + kv ? 'ok' : ''}`}>{k}/{max}{kv ? ` ▶${kv}` : ''}</span>
             </button>
           )
         })}
@@ -175,6 +234,9 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
         <h2 className="side-h">Definições</h2>
         <label className="setting">Fotos por evento no vídeo
           <input type="number" min={1} max={12} value={max} onChange={(e) => update((l) => ({ ...l, settings: { ...l.settings, maxPerEvent: Math.max(1, Math.min(12, Number(e.target.value) || 4)) } }))} />
+        </label>
+        <label className="setting">Vídeos por evento no vídeo
+          <input type="number" min={0} max={6} value={maxV} onChange={(e) => update((l) => ({ ...l, settings: { ...l.settings, maxVideosPerEvent: Math.max(0, Math.min(6, Math.trunc(Number(e.target.value)))) } }))} />
         </label>
         <label className="setting">Candidatas por evento
           <input type="number" min={5} max={80} value={library.settings.maxCandidates} onChange={(e) => update((l) => ({ ...l, settings: { ...l.settings, maxCandidates: Math.max(5, Math.min(80, Number(e.target.value) || 30)) } }))} />
@@ -204,10 +266,12 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
               <>
                 <span className="muted small">A analisar {run.done} de {run.total}…</span>
                 <div className="progress mini"><div className="progress-bar" style={{ width: `${(run.done / run.total) * 100}%` }} /></div>
-                <button type="button" className="btn ghost small" onClick={() => abort.current?.abort()}>Cancelar</button>
+                <button type="button" className="btn ghost small" onClick={cancelAnalysis}>Cancelar</button>
               </>
-            ) : pending.length ? (
-              <button type="button" className="btn primary" onClick={() => void analyse()}>Analisar {pending.length} {pending.length === 1 ? 'foto' : 'fotos'}</button>
+            ) : pendingCount ? (
+              <button type="button" className="btn primary" onClick={() => void analyse()}>
+                Analisar {[pending.length ? `${pending.length} ${pending.length === 1 ? 'foto' : 'fotos'}` : '', pendingVideos.length ? `${pendingVideos.length} ${pendingVideos.length === 1 ? 'vídeo' : 'vídeos'}` : ''].filter(Boolean).join(' e ')}
+              </button>
             ) : aiRun ? (
               <>
                 <span className="muted small">A IA está a avaliar {aiRun.done} de {aiRun.total}…</span>
@@ -238,14 +302,14 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
                 <input type="text" maxLength={140} value={sel.caption ?? ''} placeholder="Ex.: Um dia cheio de alegria e amizade." onChange={(e) => setCaption(e.target.value)} />
               </label>
               {ai.choice && (
-                <button type="button" className="btn ghost small" disabled={captionBusy || !!aiRun || !chosen.length} onClick={() => suggestCaption(ai.choice!)} title={chosen.length ? 'A IA vê as fotos escolhidas e sugere uma frase (podes editá-la)' : 'Escolhe primeiro as fotos do evento'}>
+                <button type="button" className="btn ghost small" disabled={captionBusy || !!aiRun || !chosenPhotos.length} onClick={() => suggestCaption(ai.choice!)} title={chosenPhotos.length ? 'A IA vê as fotos escolhidas e sugere uma frase (podes editá-la)' : 'Escolhe primeiro as fotos do evento'}>
                   {captionBusy ? 'A pensar…' : 'Sugerir com IA'}
                 </button>
               )}
             </div>
-            <h3 className="review-h">No vídeo <span className="muted">({chosen.length}/{max})</span> <span className="muted small">· arrasta para mudar a ordem · ★ = capa</span></h3>
+            <h3 className="review-h">No vídeo <span className="muted">({chosenPhotos.length}/{max} {max === 1 ? 'foto' : 'fotos'}{videos.length ? ` · ${chosenVideos.length}/${maxV} ${maxV === 1 ? 'vídeo' : 'vídeos'}` : ''})</span> <span className="muted small">· arrasta para mudar a ordem · ★ = capa{videos.length ? ' · ✂ = trecho do vídeo' : ''}</span></h3>
             <div className="review-row">
-              {chosen.length === 0 && <p className="muted small">Nenhuma foto escolhida. Clica nas candidatas para as pôr no vídeo.</p>}
+              {chosen.length === 0 && <p className="muted small">Nada escolhido. Clica nas candidatas para as pôr no vídeo.</p>}
               {chosen.map((p, i) => (
                 <div key={p.id} className="tile-card review">
                 <div
@@ -258,21 +322,53 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
                 >
                   <Thumb photo={p} missing={missing.has(p.id)} />
                   <span className="tile-order">{i + 1}</span>
-                  <ScoreBadge s={scored.get(p.id)} photo={p} />
+                  {isVideo(p) ? <VideoBadge photo={p} /> : <ScoreBadge s={scored.get(p.id)} photo={p} />}
                   <div className="tile-tools">
                     <button type="button" title="Capa do evento" className={sel.cover === p.id ? 'on' : ''} onClick={() => setSel(sel.chosen, p.id)}>★</button>
+                    {isVideo(p) && !missing.has(p.id) && (
+                      <>
+                        <button type="button" title="Escolher o trecho" onClick={() => setTrimId(p.id)}>✂</button>
+                        <button
+                          type="button"
+                          title={!p.video?.hasAudio ? 'Este vídeo não tem som' : resolveClip(p)?.sound ? 'Com som (clica para tirar)' : 'Sem som: só a música (clica para ouvir o vídeo)'}
+                          className={resolveClip(p)?.sound ? 'on' : ''}
+                          disabled={!p.video?.hasAudio}
+                          onClick={() => toggleSound(p)}
+                        >
+                          {resolveClip(p)?.sound ? '🔊' : '🔇'}
+                        </button>
+                      </>
+                    )}
                     <button type="button" title="Mais cedo" disabled={i === 0} onClick={() => move(p.id, i - 1)}>←</button>
                     <button type="button" title="Mais tarde" disabled={i === chosen.length - 1} onClick={() => move(p.id, i + 1)}>→</button>
                     <button type="button" title="Tirar do vídeo" onClick={() => remove(p.id)}>✕</button>
                   </div>
                 </div>
-                <AiReason photo={p} />
+                {isVideo(p) ? <ClipInfo photo={p} onEdit={() => setTrimId(p.id)} /> : <AiReason photo={p} />}
                 </div>
               ))}
             </div>
 
-            <h3 className="review-h">Candidatas <span className="muted small">· as melhores{photos.some((p) => aiValid(p)) ? ' (nota básica + IA)' : ' do nível 1'} · clica para pôr no vídeo</span></h3>
-            <PickGrid list={candidates} scored={scored} missing={missing} onPick={add} empty={notAnalysed.length ? 'A análise ainda não acabou.' : 'Não há mais candidatas.'} />
+            {videos.length > 0 && (
+              <>
+                <h3 className="review-h">Vídeos <span className="muted small">· pela nota do melhor momento · clica para pôr no vídeo</span></h3>
+                {otherVideos.length ? (
+                  <div className="pick-grid">
+                    {otherVideos.map((v) => (
+                      <div key={v.id} className="tile-card">
+                        <button type="button" className="tile pick" onClick={() => add(v.id)} title={`${v.name} · clica para pôr no vídeo`}>
+                          <Thumb photo={v} missing={missing.has(v.id)} />
+                          <VideoBadge photo={v} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="muted small">Os vídeos deste evento já estão todos no vídeo.</p>}
+              </>
+            )}
+
+            {photos.length > 0 && <h3 className="review-h">Fotos candidatas <span className="muted small">· as melhores{photos.some((p) => aiValid(p)) ? ' (nota básica + IA)' : ' do nível 1'} · clica para pôr no vídeo</span></h3>}
+            {photos.length > 0 && <PickGrid list={candidates} scored={scored} missing={missing} onPick={add} empty={notAnalysed.length ? 'A análise ainda não acabou.' : 'Não há mais candidatas.'} />}
             {others.length > 0 && (
               <>
                 <h3 className="review-h">Outras <span className="muted small">· sem nada contra, mas abaixo das candidatas</span></h3>
@@ -297,6 +393,14 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
         )}
       </section>
 
+      {trimming && (
+        <VideoTrim
+          photo={trimming}
+          onClose={() => setTrimId(null)}
+          onSave={(c) => { setClip(trimming.id, c); setTrimId(null) }}
+        />
+      )}
+
       {confirm && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal panel">
@@ -316,6 +420,27 @@ export function ReviewView({ library, events, missing, timeZone, update }: Props
         </div>
       )}
     </div>
+  )
+}
+
+/** Nota do melhor momento de um vídeo (ou "por analisar"). */
+function VideoBadge({ photo }: { photo: PhotoEntry }) {
+  const s = videoScore(photo)
+  return (
+    <span className="score-badge" title={s === null ? 'Ainda não analisado' : `Nota do melhor momento: ${fmtScore(s)} (nitidez, luz e movimento)`}>
+      {s === null ? 'Vídeo' : fmtScore(s)}
+    </span>
+  )
+}
+
+/** Trecho escolhido, por baixo do vídeo. */
+function ClipInfo({ photo, onEdit }: { photo: PhotoEntry; onEdit: () => void }) {
+  const c = resolveClip(photo)
+  if (!c) return null
+  return (
+    <button type="button" className="clip-info link" onClick={onEdit} title="Escolher o trecho">
+      ✂ {formatSeconds(c.start)}–{formatSeconds(c.start + c.duration)} · {c.duration.toLocaleString('pt-PT')} s{c.sound ? ' · com som' : ''}{c.manual ? '' : ' · automático'}
+    </button>
   )
 }
 

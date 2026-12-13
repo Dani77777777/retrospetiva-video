@@ -53,6 +53,13 @@ function lastAtOrBefore(list: number[], v: number): number {
 export function useBeats() {
   const { beats, bars } = useContext(BeatCtx)
   const start = useContext(SceneStartCtx)
+  return makeBeats(beats, bars, start)
+}
+
+export type Beats = ReturnType<typeof makeBeats>
+
+/** O mesmo que useBeats, fora dos componentes (ex.: para saber onde caem os vídeos com som). */
+export function makeBeats(beats: number[], bars: number[], start: number) {
   const beatLen = beats.length >= 2 ? beats[1] - beats[0] : 15
   const nearest = (list: number[], local: number, min: number, max: number, reach: number) => {
     if (!list.length) return null

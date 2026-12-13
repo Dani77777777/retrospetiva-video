@@ -74,7 +74,7 @@ export function usePhotoLibrary(clubId: string, year: number, events: ClubEvent[
     setScan({ done: 0, total: paths.length })
     const off = window.api.photos.onScanProgress((done, total) => setScan({ done, total }))
     try {
-      const scanned = await window.api.photos.scan(paths)
+      const scanned = await window.api.photos.scan(paths, timeZone)
       const cur = libRef.current
       if (!cur) return null
       const r = mergeScanned(cur, scanned, missing)
@@ -93,7 +93,7 @@ export function usePhotoLibrary(clubId: string, year: number, events: ClubEvent[
       off()
       setScan(null)
     }
-  }, [missing, flush])
+  }, [missing, flush, timeZone])
 
   return { library, missing, error, scan, update, importPaths, flush }
 }

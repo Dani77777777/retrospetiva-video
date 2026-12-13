@@ -1,8 +1,8 @@
 # Guia da Retrospetiva em Vídeo
 
-Para a coordenação do clube: como instalar a app, gerar o vídeo da retrospetiva e escolher as fotos dos eventos (com ou sem IA).
+Para a coordenação do clube: como instalar a app, gerar o vídeo da retrospetiva e escolher as fotos e os vídeos dos eventos (com ou sem IA).
 
-**Índice:** [1. Instalar](#1-instalar) · [2. Entrar](#2-entrar) · [3. Gerar o vídeo](#3-gerar-o-vídeo) · [4. Fotos dos eventos](#4-fotos-dos-eventos-o-nosso-ano) · [5. IA local (Ollama)](#5-ia-local-com-o-ollama) · [6. IA na nuvem](#6-ia-na-nuvem-claude-gemini-ou-chatgpt) · [7. Problemas comuns](#7-problemas-comuns)
+**Índice:** [1. Instalar](#1-instalar) · [2. Entrar](#2-entrar) · [3. Gerar o vídeo](#3-gerar-o-vídeo) · [4. Fotos e vídeos dos eventos](#4-fotos-e-vídeos-dos-eventos-o-nosso-ano) · [5. IA local (Ollama)](#5-ia-local-com-o-ollama) · [6. IA na nuvem](#6-ia-na-nuvem-claude-gemini-ou-chatgpt) · [7. Problemas comuns](#7-problemas-comuns)
 
 ---
 
@@ -60,29 +60,33 @@ Usa só músicas que o clube possa usar (por exemplo, músicas sem direitos de a
 
 ---
 
-## 4. Fotos dos eventos ("O nosso ano")
+## 4. Fotos e vídeos dos eventos ("O nosso ano")
 
-A cena **O nosso ano** mostra as melhores fotos de cada evento da época, pela ordem do calendário. As fotos vêm **só deste computador**: a app guarda apenas onde estão e nunca as envia para o site.
+A cena **O nosso ano** mostra as melhores fotos e trechos de vídeo de cada evento da época, pela ordem do calendário. Vêm **só deste computador**: a app guarda apenas onde estão e nunca os envia para o site.
 
 ### Passo 1: marcar eventos
 
-1. No separador **Fotos dos eventos**, carrega em **Importar pasta…** (ou **Importar fotos…**). Aceita JPG, PNG, WebP e HEIC (iPhone).
-2. A app sugere o evento de cada foto pela data em que foi tirada. Nas fotos do WhatsApp, que perdem essa informação, a app usa a data que vem no nome do ficheiro (ex.: `IMG-20261114-WA0201.jpg`).
-3. Revê as sugestões e carrega em **Confirmar as N sugestões**, ou escolhe fotos e usa **Marcar como…**. Só as fotos com o evento confirmado entram no vídeo.
+1. No separador **Fotos dos eventos**, carrega em **Importar pasta…** (ou **Importar ficheiros…**). Aceita fotos JPG, PNG, WebP e HEIC (iPhone) e vídeos MP4, MOV (iPhone), M4V, 3GP, MKV, WebM e AVI, incluindo 4K e HEVC. Os vídeos aparecem com ▶ e a duração.
+2. A app sugere o evento de cada foto e vídeo pela data em que foi tirado. No WhatsApp, que perde essa informação, a app usa a data que vem no nome do ficheiro (ex.: `IMG-20261114-WA0201.jpg`, `VID-20261114-WA0007.mp4`).
+3. Revê as sugestões e carrega em **Confirmar as N sugestões**, ou escolhe ficheiros e usa **Marcar como…**. Só entra no vídeo o que tem o evento confirmado.
 
-Se mudares as fotos de pasta, importa a pasta nova: a app volta a encontrá-las.
+Se mudares as fotos ou os vídeos de pasta, importa a pasta nova: a app volta a encontrá-los.
 
 ### Passo 2: escolher para o vídeo
 
-1. Em **2. Escolher para o vídeo**, a app analisa as fotos no computador: nitidez, luz, fotos repetidas e caras.
-2. Para cada evento, a app pré-escolhe as melhores (por omissão 4, em **Fotos por evento no vídeo**), espalhadas pelo início, meio e fim do evento.
+1. Em **2. Escolher para o vídeo**, a app analisa as fotos no computador (nitidez, luz, fotos repetidas e caras) e os vídeos (nitidez, luz e movimento ao longo do vídeo, para achar o **melhor momento**).
+2. Para cada evento, a app pré-escolhe as melhores fotos (por omissão 4, em **Fotos por evento no vídeo**), espalhadas pelo início, meio e fim do evento, e o melhor vídeo (por omissão 1, em **Vídeos por evento no vídeo**; um vídeo escuro ou tremido não entra sozinho).
 3. **Revê sempre:**
    - clica numa candidata para a pôr no vídeo;
    - arrasta para mudar a ordem;
    - ★ marca a foto de capa do evento;
    - ✕ tira a foto do vídeo.
    As fotos tremidas, escuras, queimadas ou repetidas ficam em **Postas de parte**.
-4. **Frase do evento** (opcional): aparece no cartão do evento no vídeo. Podes escrevê-la ou, com IA, usar **Sugerir com IA**.
+4. **Vídeos:** de cada vídeo entra só um **trecho** (por omissão 6 segundos, no melhor momento). No vídeo escolhido:
+   - ✂ abre o editor do trecho: vês o vídeo, arrastas a janela amarela na linha do tempo (a linha dourada mostra onde o vídeo está melhor), escolhes a duração (3 a 15 s) e carregas em **Usar este trecho**;
+   - 🔇/🔊 liga o **som do vídeo** (por omissão só se ouve a música; com o som ligado, a música baixa durante o trecho).
+   Os outros vídeos do evento aparecem em **Vídeos**, pela nota do melhor momento.
+5. **Frase do evento** (opcional): aparece no cartão do evento no vídeo. Podes escrevê-la ou, com IA, usar **Sugerir com IA**.
 
 ### Seleção automática: com ou sem IA
 
@@ -164,7 +168,9 @@ Cada foto custa normalmente **uns cêntimos ou menos**, conforme o modelo. Um an
 |---|---|
 | Não consigo entrar | Confirma o email e a palavra-passe no site do clube. Só a coordenação entra. |
 | A época não aparece | A retrospetiva só existe para épocas com dados no ranking do site. |
-| A exportação é lenta | É normal demorar vários minutos, sobretudo com fotos. Fecha outros programas. |
+| A exportação é lenta | É normal demorar vários minutos, sobretudo com fotos e vídeos. Fecha outros programas. |
+| "A preparar os vídeos…" demora | A app converte só os trechos escolhidos, uma vez. Nos vídeos 4K de telemóvel pode levar uns segundos por trecho; depois fica guardado. |
+| "Este computador não consegue mostrar este vídeo aqui" | Acontece com alguns vídeos HEVC em computadores sem descodificação por hardware. Escolhe o trecho pelas imagens da linha do tempo: no vídeo final fica igual. |
 | Uma foto aparece "em falta" | O ficheiro mudou de sítio ou foi apagado. Importa outra vez a pasta onde está agora. |
 | "A IA parou: … recusou a chave" | A chave está errada, foi apagada ou não tem permissão. Apaga-a e cria uma nova. |
 | "… não tem saldo ou créditos" | Ativa a faturação ou compra créditos na página do serviço. |

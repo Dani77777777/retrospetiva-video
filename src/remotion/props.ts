@@ -44,11 +44,25 @@ export type VideoProps = {
 }
 
 export type OurYearPhoto = {
-  /** Endereço da foto já preparada (1920 px, orientação certa), servida pela app em 127.0.0.1. */
+  /**
+   * Foto: endereço da foto já preparada (1920 px, orientação certa). Vídeo: o trecho já
+   * convertido (H.264, 30 fps). Servidos pela app em 127.0.0.1.
+   */
   src: string
   /** largura / altura */
   aspect: number
+  /** 'video' nos trechos de vídeo; sem nada = foto. */
+  kind?: 'video'
+  /** Vídeo: duração do trecho (segundos). */
+  duration?: number
+  /** Vídeo: ouvir o som do trecho (a música baixa por baixo). */
+  sound?: boolean
+  /** Vídeo: imagem do início do trecho (fundo desfocado e capa do evento). */
+  poster?: string
 }
+
+/** A imagem parada de uma foto ou de um vídeo (para fundos e capas). */
+export const stillOf = (m: OurYearPhoto) => (m.kind === 'video' ? m.poster ?? '' : m.src)
 
 export type OurYear = {
   events: {
@@ -58,6 +72,7 @@ export type OurYear = {
     date: string
     location: string | null
     caption?: string | null
+    /** Fotos e trechos de vídeo, pela ordem em que aparecem. */
     photos: OurYearPhoto[]
     /** Índice da foto de capa em `photos`. */
     cover: number

@@ -1,60 +1,32 @@
-import { AbsoluteFill, Easing, Img, interpolate, Sequence, useCurrentFrame } from 'remotion'
+import { AbsoluteFill, Easing, Img, interpolate, OffthreadVideo, Sequence, useCurrentFrame } from 'remotion'
 import { Background, SceneTitle, useBeats, useEnter, useLayout, useVideo } from '../components'
-import { OUR_YEAR } from '../timeline'
-import type { OurYear, OurYearPhoto } from '../props'
+import { clipFrames, layoutOurYear, XF } from '../ourYearLayout'
+import { stillOf, type OurYear, type OurYearPhoto } from '../props'
 import { BODY, C, DISPLAY } from '../theme'
 
 type Ev = OurYear['events'][number]
-type Seg =
-  | { kind: 'intro'; from: number; dur: number }
-  | { kind: 'card'; ev: Ev; n: number; from: number; dur: number }
-  | { kind: 'photo'; ev: Ev; photo: OurYearPhoto; i: number; from: number; dur: number }
-
-/** Cruzamento entre segmentos (fotogramas). */
-const XF = 12
 
 /**
  * Cena "O nosso ano": os eventos da época pela ordem do calendário, cada um com um cartão
- * (nome, data, local) e as fotos escolhidas, com zoom lento (Ken Burns). Com a música
+ * (nome, data, local) e as fotos e os trechos de vídeo escolhidos. As fotos têm zoom lento
+ * (Ken Burns); os vídeos passam inteiros, com o som se o admin o ligou. Com a música
  * sincronizada, cada troca cai num início de compasso.
  */
 export function NossoAno({ frames }: { frames: number }) {
   const { ourYear } = useVideo()
   const B = useBeats()
-  const events = (ourYear?.events ?? []).filter((e) => e.photos.length)
-
-  // Segmentos com a duração base, depois esticados à duração da cena.
-  const raw: { kind: Seg['kind']; sec: number; ev?: Ev; photo?: OurYearPhoto; i?: number; n?: number }[] = [{ kind: 'intro', sec: OUR_YEAR.introSeconds }]
-  events.forEach((ev, n) => {
-    raw.push({ kind: 'card', sec: OUR_YEAR.eventCardSeconds, ev, n })
-    ev.photos.forEach((photo, i) => raw.push({ kind: 'photo', sec: OUR_YEAR.photoSeconds, ev, photo, i }))
-  })
-  const total = raw.reduce((a, r) => a + r.sec, 0)
-  const starts: number[] = []
-  let acc = 0
-  for (const r of raw) {
-    const natural = Math.round((acc / total) * frames)
-    const min = starts.length ? starts[starts.length - 1] + 30 : 0
-    starts.push(starts.length ? B.bar(natural, min, frames - 30) : 0)
-    acc += r.sec
-  }
-  const segs: Seg[] = raw.map((r, k) => {
-    const from = starts[k]
-    const end = k + 1 < starts.length ? starts[k + 1] : frames
-    const dur = end - from + (k + 1 < raw.length ? XF : 0)
-    if (r.kind === 'intro') return { kind: 'intro', from, dur }
-    if (r.kind === 'card') return { kind: 'card', ev: r.ev!, n: r.n!, from, dur }
-    return { kind: 'photo', ev: r.ev!, photo: r.photo!, i: r.i!, from, dur }
-  })
+  const segs = layoutOurYear(ourYear, frames, B.bar)
+  const total = (ourYear?.events ?? []).filter((e) => e.photos.length).length
 
   return (
     <AbsoluteFill style={{ background: C.navyDeep }}>
       {segs.map((s, k) => (
-        <Sequence key={k} from={s.from} durationInFrames={Math.max(1, s.dur)} name={s.kind === 'intro' ? 'Título' : s.kind === 'card' ? s.ev.title : `${s.ev.title} ${s.i + 1}`}>
+        <Sequence key={k} from={s.from} durationInFrames={Math.max(1, s.dur)} name={s.kind === 'intro' ? 'Título' : s.kind === 'card' ? s.ev.title : `${s.ev.title} ${s.i + 1}${s.kind === 'video' ? ' (vídeo)' : ''}`}>
           <Fade first={k === 0} dur={s.dur}>
             {s.kind === 'intro' && <Intro />}
-            {s.kind === 'card' && <EventCard ev={s.ev} n={s.n} total={events.length} />}
+            {s.kind === 'card' && <EventCard ev={s.ev} n={s.n} total={total} />}
             {s.kind === 'photo' && <Photo ev={s.ev} photo={s.photo} i={s.i} dur={s.dur} />}
+            {s.kind === 'video' && <Clip ev={s.ev} clip={s.photo} dur={s.dur} />}
           </Fade>
         </Sequence>
       ))}
@@ -93,12 +65,13 @@ function Blurred({ src, dim = 0.45 }: { src: string; dim?: number }) {
 function EventCard({ ev, n, total }: { ev: Ev; n: number; total: number }) {
   const { pick } = useLayout()
   const cover = ev.photos[ev.cover] ?? ev.photos[0]
+  const coverImg = stillOf(cover)
   const kicker = useEnter(4, 18)
   const title = useEnter(10, 14)
   const meta = useEnter(20, 18)
   return (
     <AbsoluteFill style={{ fontFamily: BODY, color: C.white }}>
-      <Blurred src={cover.src} dim={0.5} />
+      {coverImg && <Blurred src={coverImg} dim={0.5} />}
       <AbsoluteFill style={{ background: 'radial-gradient(70% 60% at 50% 50%, rgba(11,20,51,0.35), rgba(11,20,51,0.85))' }} />
       <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: pick('0 160px', '0 70px'), gap: 22 }}>
         <div style={{ fontSize: pick(30, 30), fontWeight: 800, letterSpacing: 8, textTransform: 'uppercase', color: C.gold, opacity: kicker }}>
@@ -162,16 +135,70 @@ function Photo({ ev, photo, i, dur }: { ev: Ev; photo: OurYearPhoto; i: number; 
           />
         </div>
       </AbsoluteFill>
-      {/* etiqueta do evento */}
-      <div style={{
-        position: 'absolute', left: pick(60, 50), bottom: pick(54, 120), display: 'flex', alignItems: 'center', gap: 14,
-        background: 'rgba(11,20,51,0.72)', borderRadius: 999, padding: '12px 26px', opacity: label,
-        boxShadow: '0 8px 30px rgba(0,0,0,0.35)', maxWidth: pick(1400, 980),
-      }}>
-        <span style={{ width: 12, height: 12, borderRadius: 99, background: C.gold, flexShrink: 0 }} />
-        <span style={{ fontSize: pick(28, 28), fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.title}</span>
-        <span style={{ fontSize: pick(24, 24), fontWeight: 600, color: C.muted, whiteSpace: 'nowrap' }}>{ev.date}</span>
-      </div>
+      <EventLabel ev={ev} opacity={label} />
+    </AbsoluteFill>
+  )
+}
+
+/** Etiqueta do evento, em baixo à esquerda. */
+function EventLabel({ ev, opacity }: { ev: Ev; opacity: number }) {
+  const { pick } = useLayout()
+  return (
+    <div style={{
+      position: 'absolute', left: pick(60, 50), bottom: pick(54, 120), display: 'flex', alignItems: 'center', gap: 14,
+      background: 'rgba(11,20,51,0.72)', borderRadius: 999, padding: '12px 26px', opacity,
+      boxShadow: '0 8px 30px rgba(0,0,0,0.35)', maxWidth: pick(1400, 980),
+    }}>
+      <span style={{ width: 12, height: 12, borderRadius: 99, background: C.gold, flexShrink: 0 }} />
+      <span style={{ fontSize: pick(28, 28), fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.title}</span>
+      <span style={{ fontSize: pick(24, 24), fontWeight: 600, color: C.muted, whiteSpace: 'nowrap' }}>{ev.date}</span>
+    </div>
+  )
+}
+
+/**
+ * Trecho de vídeo: com a forma do vídeo final vai a ecrã inteiro; com outra forma (ex.: um
+ * vídeo ao alto num ecrã deitado) fica inteiro, com cantos redondos, sobre a própria imagem
+ * desfocada. Um zoom muito lento dá continuidade às fotos. O som (se ligado) entra e sai suave.
+ */
+function Clip({ ev, clip, dur }: { ev: Ev; clip: OurYearPhoto; dur: number }) {
+  const frame = useCurrentFrame()
+  const { width, height, pick } = useLayout()
+  const len = clipFrames(clip)
+  const t = interpolate(frame, [0, Math.max(1, dur)], [0, 1], { extrapolateRight: 'clamp' })
+  const scale = 1 + 0.035 * t
+  const full = Math.abs(Math.log(clip.aspect / (width / height))) < 0.3
+  const label = useEnter(6, 20)
+  let w: number, h: number
+  if (full) { w = width; h = height } else {
+    const maxW = width * pick(0.86, 0.92), maxH = height * pick(0.86, 0.74)
+    w = Math.min(maxW, maxH * clip.aspect)
+    h = w / clip.aspect
+  }
+  const poster = clip.poster ?? ''
+  const end = Math.min(dur, len)
+  const volume = (f: number) => (clip.sound ? interpolate(f, [0, XF, end - XF, end], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) : 0)
+  return (
+    <AbsoluteFill style={{ fontFamily: BODY, color: C.white, overflow: 'hidden' }}>
+      {!full && poster && <Blurred src={poster} dim={0.55} />}
+      <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{
+          width: w, height: h, overflow: 'hidden', borderRadius: full ? 0 : 22, position: 'relative', background: '#000',
+          boxShadow: full ? undefined : '0 30px 90px rgba(0,0,0,0.55)',
+        }}>
+          {/* Por baixo, a imagem do início: aparece se o trecho acabar antes da parte. */}
+          {poster && <Img src={poster} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+          <Sequence durationInFrames={Math.max(1, len)} layout="none">
+            <OffthreadVideo
+              src={clip.src}
+              muted={!clip.sound}
+              volume={volume}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})` }}
+            />
+          </Sequence>
+        </div>
+      </AbsoluteFill>
+      <EventLabel ev={ev} opacity={label} />
     </AbsoluteFill>
   )
 }

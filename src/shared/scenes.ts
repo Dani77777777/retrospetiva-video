@@ -74,13 +74,21 @@ export function podium(h: SeasonHighlights) {
   return (h.top ?? []).slice(0, 3)
 }
 
+/**
+ * O que cada evento leva na cena "O nosso ano": só o número de fotos, ou as fotos e a
+ * duração (segundos) de cada trecho de vídeo.
+ */
+export type EventMedia = number | { photos: number; videos: number[] }
+export const mediaOf = (m: EventMedia) => (typeof m === 'number' ? { photos: m, videos: [] as number[] } : m)
+export const mediaCount = (m: EventMedia) => { const x = mediaOf(m); return x.photos + x.videos.length }
+
 /** Cenas que têm dados para esta época (antes de aplicar os interruptores). */
-/** `photosPerEvent`: número de fotos escolhidas em cada evento da cena "O nosso ano". */
-export function scenesWithData(h: SeasonHighlights, photosPerEvent: number[] = []): SceneId[] {
+/** `photosPerEvent`: o que foi escolhido em cada evento da cena "O nosso ano". */
+export function scenesWithData(h: SeasonHighlights, photosPerEvent: EventMedia[] = []): SceneId[] {
   const has: Record<SceneId, boolean> = {
     abertura: true,
     numeros: clubStats(h).length > 0,
-    nossoano: photosPerEvent.some((n) => n > 0),
+    nossoano: photosPerEvent.some((n) => mediaCount(n) > 0),
     jogos: playedGames(h).length > 0,
     recordes: records(h).length > 0,
     classes: sectionChampions(h).length > 0,

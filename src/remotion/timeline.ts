@@ -10,8 +10,8 @@ import type { SeasonHighlights } from '../shared/highlights'
 import { barTimes, beatTimes, beatUsable } from '../shared/beat'
 import type { VideoProps } from './props'
 import {
-  SCENES, clubStats, familiesToShow, gameChampions, playedGames, podium, records, scenesWithData, sectionChampions,
-  type SceneId,
+  SCENES, clubStats, familiesToShow, gameChampions, mediaOf, playedGames, podium, records, scenesWithData, sectionChampions,
+  type EventMedia, type SceneId,
 } from '../shared/scenes'
 
 export const FPS = 30
@@ -59,11 +59,14 @@ export type BeatSync = { beats: number[]; bars: number[] }
 /** Cena mais curta possível depois de acertar os cortes ao compasso (fotogramas). */
 const MIN_SCENE_FRAMES = TRANSITION_FRAMES * 2 + 60
 
-/** Cena "O nosso ano": título, e por evento um cartão e as fotos. */
+/**
+ * Cena "O nosso ano": título, e por evento um cartão, as fotos e os trechos de vídeo.
+ * Os vídeos contam com a duração do trecho (não esticam nem encolhem como as fotos).
+ */
 export const OUR_YEAR = { introSeconds: 3, eventCardSeconds: 2.8, photoSeconds: 3.2 }
 
 /** Duração base de cada cena, em segundos. */
-export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full', photosPerEvent: number[] = []): number {
+export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full', photosPerEvent: EventMedia[] = []): number {
   if (cut === 'short') {
     switch (id) {
       case 'abertura': return 7
@@ -92,13 +95,15 @@ export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full',
     }
     case 'fecho': return 10
     case 'nossoano': {
-      const evs = photosPerEvent.filter((n) => n > 0)
-      return evs.length ? OUR_YEAR.introSeconds + evs.reduce((a, n) => a + OUR_YEAR.eventCardSeconds + OUR_YEAR.photoSeconds * n, 0) : 0
+      const evs = photosPerEvent.map(mediaOf).filter((m) => m.photos + m.videos.length > 0)
+      return evs.length
+        ? OUR_YEAR.introSeconds + evs.reduce((a, m) => a + OUR_YEAR.eventCardSeconds + OUR_YEAR.photoSeconds * m.photos + m.videos.reduce((x, d) => x + d, 0), 0)
+        : 0
     }
   }
 }
 
-export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null, cut: Cut = 'full', photosPerEvent: number[] = []): VideoPlan {
+export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null, cut: Cut = 'full', photosPerEvent: EventMedia[] = []): VideoPlan {
   const withData = new Set(scenesWithData(h, photosPerEvent))
   // A abertura é sempre a primeira cena (marca o clube), mesmo que o interruptor esteja desligado.
   // Na versão curta as cenas são fixas (as que têm dados).
@@ -187,7 +192,15 @@ export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'musi
   const sync = p.syncToMusic && m && beatUsable(m.beat)
     ? { beats: beatTimes(m.beat, m.durationInSeconds), bars: barTimes(m.beat, m.durationInSeconds) }
     : null
-  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync, p.cut ?? 'full', (p.ourYear?.events ?? []).map((e) => e.photos.length))
+  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync, p.cut ?? 'full', ourYearMedia(p.ourYear))
+}
+
+/** O que cada evento da cena "O nosso ano" leva (fotos e duração dos trechos de vídeo). */
+export function ourYearMedia(o: VideoProps['ourYear']): EventMedia[] {
+  return (o?.events ?? []).map((e) => ({
+    photos: e.photos.filter((m) => m.kind !== 'video').length,
+    videos: e.photos.filter((m) => m.kind === 'video').map((m) => m.duration ?? 0),
+  }))
 }
 
 /** "2:37" */

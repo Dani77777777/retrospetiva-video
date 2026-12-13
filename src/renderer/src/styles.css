@@ -266,3 +266,28 @@ select option { background: #14204a; }
 .score-badge.ai::before { content: '✦ '; color: #c4b5fd; }
 .caption-row { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0 4px; }
 .caption-row label { flex: 1; }
+
+/* ── Vídeos dos eventos ─────────────────────────────────────────────────── */
+.tile-video { position: absolute; right: 6px; top: 6px; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: rgba(11, 20, 51, 0.85); color: #fff; letter-spacing: 0.2px; pointer-events: none; }
+.tile.review .tile-video { top: auto; bottom: 36px; }
+.tile:hover .tile-video { opacity: 0.85; }
+.clip-info { margin: 0; padding: 0; font-size: 11.5px; color: var(--gold-soft); text-align: left; background: none; border: 0; cursor: pointer; line-height: 1.35; }
+.clip-info:hover { text-decoration: underline; }
+.modal.trim { width: 860px; display: flex; flex-direction: column; gap: 12px; }
+.trim-player { background: #000; border-radius: 12px; overflow: hidden; height: 380px; display: flex; align-items: center; justify-content: center; }
+.trim-player video { max-width: 100%; max-height: 100%; cursor: pointer; display: block; }
+.trim-noplay { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; color: var(--muted); }
+.trim-noplay img { max-height: 80%; max-width: 100%; border-radius: 8px; }
+.trim-controls { align-items: center; }
+.trim-strip { position: relative; height: 72px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.05); cursor: pointer; user-select: none; touch-action: none; }
+.trim-frames { position: absolute; inset: 0; display: flex; }
+.trim-frames > * { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; opacity: 0.75; }
+.trim-curve { position: absolute; inset: 6px 0; width: 100%; height: calc(100% - 12px); pointer-events: none; opacity: 0.9; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+.trim-best { position: absolute; bottom: 0; height: 5px; background: rgba(74, 222, 128, 0.85); pointer-events: none; }
+.trim-window { position: absolute; top: 0; bottom: 0; border: 3px solid var(--gold); border-radius: 8px; background: rgba(250, 204, 21, 0.14); box-shadow: 0 0 0 999px rgba(3, 7, 20, 0.45); cursor: grab; pointer-events: none; }
+.trim-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; box-shadow: 0 0 4px rgba(0, 0, 0, 0.8); }
+.trim-options { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.trim-options .setting { margin: 0; }
+.trim-options .setting select { padding: 6px 8px; }
+.trim-options .check { margin: 0; }
+.check.disabled { opacity: 0.5; cursor: default; }

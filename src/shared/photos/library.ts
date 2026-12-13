@@ -1,8 +1,9 @@
 // Operações sobre as marcações das fotos. Lógica pura (testada em library.test.ts):
 // devolvem sempre uma biblioteca nova, sem mexer na anterior.
 import { suggestEvent } from './dates'
-import type { ClubEvent, EventSelection, PhotoEntry, PhotoLibrary } from './types'
+import { isVideo, maxVideos, type ClubEvent, type EventSelection, type PhotoEntry, type PhotoLibrary } from './types'
 import { preselect, scoreEvent } from './score'
+import { MIN_AUTO_VIDEO_SCORE, videoScore } from './video'
 
 export type MergeResult = { library: PhotoLibrary; added: number; relinked: number; duplicates: number }
 
@@ -113,19 +114,36 @@ export function setSelection(lib: PhotoLibrary, eventId: string, sel: Partial<Ev
 }
 
 /**
- * Pré-seleção automática do nível 1 nos eventos em que o admin ainda não mexeu.
- * Devolve a mesma biblioteca se nada mudar.
+ * Pré-seleção automática do nível 1 nos eventos em que o admin ainda não mexeu: as melhores
+ * fotos e, se o evento tiver vídeos analisados, o(s) melhor(es) vídeo(s) com nota suficiente.
+ * Fica tudo pela ordem do evento. Devolve a mesma biblioteca se nada mudar.
  */
 export function autoSelect(lib: PhotoLibrary, eventIds: string[]): PhotoLibrary {
   let selection = lib.selection
   for (const id of eventIds) {
     const cur = selection[id]
     if (cur && cur.auto === false) continue
-    const photos = eventPhotos(lib, id)
-    if (!photos.some((p) => p.analysis)) continue
-    const r = preselect(photos, scoreEvent(photos, lib.settings.maxCandidates), lib.settings.maxPerEvent)
-    if (cur && cur.chosen.join() === r.chosen.join() && cur.cover === r.cover) continue
-    selection = { ...selection, [id]: { ...cur, chosen: r.chosen, cover: r.cover, auto: true } }
+    const all = eventPhotos(lib, id)
+    const photos = all.filter((p) => !isVideo(p))
+    const videos = all.filter((p) => isVideo(p) && videoScore(p) !== null)
+    if (!photos.some((p) => p.analysis) && !videos.length) continue
+    const r = photos.some((p) => p.analysis)
+      ? preselect(photos, scoreEvent(photos, lib.settings.maxCandidates), lib.settings.maxPerEvent)
+      : { chosen: [], cover: null }
+    const bestVideos = videos
+      .map((p) => ({ p, s: videoScore(p)! }))
+      .filter((x) => x.s >= MIN_AUTO_VIDEO_SCORE)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, maxVideos(lib))
+      .map((x) => x.p)
+    const byId = new Map(all.map((p) => [p.id, p]))
+    const chosen = [...r.chosen.map((x) => byId.get(x)!), ...bestVideos].sort(byEventOrder).map((p) => p.id)
+    const cover = r.cover ?? chosen[0] ?? null
+    if (cur && cur.chosen.join() === chosen.join() && cur.cover === cover) continue
+    selection = { ...selection, [id]: { ...cur, chosen, cover, auto: true } }
   }
   return selection === lib.selection ? lib : { ...lib, selection }
 }
+
+/** Ordem do evento: data/hora e, sem hora (WhatsApp), o nome do ficheiro. */
+const byEventOrder = (a: PhotoEntry, b: PhotoEntry) => (a.takenAt ?? '').localeCompare(b.takenAt ?? '') || a.name.localeCompare(b.name, 'pt', { numeric: true })

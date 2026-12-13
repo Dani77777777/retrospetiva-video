@@ -31,7 +31,7 @@ try {
   await page.getByRole('tab', { name: 'Fotos dos eventos' }).click()
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }) }, folder)
   await page.getByRole('button', { name: 'Importar pasta…' }).click()
-  await page.locator('.photos-main .alert.warn', { hasText: 'fotos novas' }).waitFor({ timeout: 120000 })
+  await page.locator('.photos-main .alert.warn', { hasText: 'ficheiros novos' }).waitFor({ timeout: 120000 })
   await page.getByRole('button', { name: /Confirmar as \d+ sugestões/ }).click()
   await page.getByRole('tab', { name: '2. Escolher para o vídeo' }).click()
   await page.getByText('Todas analisadas').waitFor({ timeout: 15 * 60_000 })

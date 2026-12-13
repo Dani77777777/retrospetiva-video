@@ -59,7 +59,12 @@ export type RenderProgress = {
 export type MusicFile = { url: string; name: string }
 
 export type { PhotoEntry, PhotoLibrary } from './photos/types'
-import type { PhotoEntry, PhotoLibrary } from './photos/types'
+import type { PhotoEntry, PhotoLibrary, VideoAnalysis } from './photos/types'
+
+/** Um trecho de um vídeo dos eventos para preparar (H.264, para o vídeo final). */
+export type ClipRequest = { id: string; mtimeMs: number; start: number; duration: number }
+/** Trecho preparado: o vídeo e a imagem do início, servidos em 127.0.0.1. `key` muda com o corte. */
+export type PreparedClip = { src: string; poster: string; key: string }
 import type { AiConfig, AiModels, AiProvider, AiReply, AiResult, CloudProvider } from './photos/ai'
 
 export type UpdateStatus =
@@ -116,14 +121,27 @@ export type Api = {
     /** Janela para escolher ficheiros / pastas; devolve os caminhos das fotos. */
     pickFiles(): Promise<string[]>
     pickFolders(): Promise<string[]>
-    /** Lê tamanho, data e EXIF das fotos. */
-    scan(paths: string[]): Promise<PhotoEntry[]>
+    /** Lê tamanho, data e EXIF das fotos (e, nos vídeos, a duração, o tamanho e a data de gravação). */
+    scan(paths: string[], timeZone?: string): Promise<PhotoEntry[]>
     onScanProgress(cb: (done: number, total: number) => void): () => void
     saveThumb(id: string, mtimeMs: number, bytes: Uint8Array): Promise<void>
     /** Fotos já preparadas para o vídeo: id → endereço. */
     videoUrls(items: { id: string; mtimeMs: number }[]): Promise<Record<string, string>>
     /** Guarda uma foto preparada (JPEG 1920 px) e devolve o endereço. */
     storeVideoPhoto(id: string, mtimeMs: number, bytes: Uint8Array): Promise<string>
+  }
+  /** Vídeos dos eventos (ffmpeg no processo principal). */
+  videos: {
+    /** Amostras ao longo do vídeo (nitidez, luz, movimento) para achar o melhor momento. */
+    analyse(id: string): Promise<{ analysis: VideoAnalysis; frames: { t: number; jpg: Uint8Array }[] }>
+    cancelAnalysis(): Promise<void>
+    /** Imagens JPEG espalhadas pelo vídeo, para a linha do tempo do corte. */
+    filmstrip(id: string, count: number): Promise<Uint8Array[]>
+    /** Trechos já preparados: id → endereços. */
+    prepared(items: ClipRequest[]): Promise<Record<string, PreparedClip>>
+    /** Prepara um trecho (pode demorar uns segundos nos vídeos 4K). */
+    prepare(item: ClipRequest): Promise<PreparedClip>
+    onPrepareProgress(cb: (id: string, fraction: number) => void): () => void
   }
   /** IA para escolher as fotos. As chaves ficam no processo principal: aqui só se sabe se existem. */
   ai: {

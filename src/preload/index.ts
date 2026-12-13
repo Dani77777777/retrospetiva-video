@@ -49,7 +49,7 @@ const api: Api = {
     save: (library) => ipcRenderer.invoke('photos:save', library),
     pickFiles: () => ipcRenderer.invoke('photos:pickFiles'),
     pickFolders: () => ipcRenderer.invoke('photos:pickFolders'),
-    scan: (paths) => ipcRenderer.invoke('photos:scan', paths),
+    scan: (paths, timeZone) => ipcRenderer.invoke('photos:scan', paths, timeZone),
     onScanProgress: (cb) => {
       const listener = (_e: IpcRendererEvent, done: number, total: number) => cb(done, total)
       ipcRenderer.on('photos:scanProgress', listener)
@@ -58,6 +58,18 @@ const api: Api = {
     saveThumb: (id, mtimeMs, bytes) => ipcRenderer.invoke('photos:saveThumb', id, mtimeMs, bytes),
     videoUrls: (items) => ipcRenderer.invoke('photos:videoUrls', items),
     storeVideoPhoto: (id, mtimeMs, bytes) => ipcRenderer.invoke('photos:storeVideoPhoto', id, mtimeMs, bytes),
+  },
+  videos: {
+    analyse: (id) => ipcRenderer.invoke('videos:analyse', id),
+    cancelAnalysis: () => ipcRenderer.invoke('videos:cancelAnalysis'),
+    filmstrip: (id, count) => ipcRenderer.invoke('videos:filmstrip', id, count),
+    prepared: (items) => ipcRenderer.invoke('videos:prepared', items),
+    prepare: (item) => ipcRenderer.invoke('videos:prepare', item),
+    onPrepareProgress: (cb) => {
+      const listener = (_e: IpcRendererEvent, id: string, f: number) => cb(id, f)
+      ipcRenderer.on('videos:prepareProgress', listener)
+      return () => { ipcRenderer.removeListener('videos:prepareProgress', listener) }
+    },
   },
   ai: {
     getConfig: () => ipcRenderer.invoke('ai:getConfig'),

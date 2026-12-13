@@ -10,6 +10,7 @@ import { handlePhotoScheme, registerPhotoScheme, saveThumb } from './photos/prot
 import { loadLibrary, saveLibrary } from './photos/store'
 import { pickPhotoFiles, pickPhotoFolders, scanPhotos } from './photos/files'
 import { registerAiIpc } from './ai'
+import { registerVideoIpc } from './videos'
 import { currentUpdateStatus, installUpdate, openDownload, startUpdates } from './updates'
 import type { AppInfo, CustomClubInput, MusicFile } from '../shared/types'
 
@@ -164,10 +165,10 @@ function registerIpc() {
   ipcMain.handle('photos:save', (_e, lib: unknown) => saveLibrary(lib as Parameters<typeof saveLibrary>[0]))
   ipcMain.handle('photos:pickFiles', () => pickPhotoFiles(win))
   ipcMain.handle('photos:pickFolders', () => pickPhotoFolders(win))
-  ipcMain.handle('photos:scan', (e, paths: unknown) =>
+  ipcMain.handle('photos:scan', (e, paths: unknown, timeZone: unknown) =>
     scanPhotos(Array.isArray(paths) ? paths.map(str).filter(Boolean) : [], (done, total) => {
       if (!e.sender.isDestroyed()) e.sender.send('photos:scanProgress', done, total)
-    }))
+    }, str(timeZone) || undefined))
   ipcMain.handle('photos:videoUrls', (_e, items: unknown) =>
     videoPhotoUrls(Array.isArray(items) ? items.map((x) => ({ id: str(x?.id), mtimeMs: Number(x?.mtimeMs) })) : []))
   ipcMain.handle('photos:storeVideoPhoto', (_e, id: unknown, mtime: unknown, bytes: unknown) => {
@@ -177,6 +178,9 @@ function registerIpc() {
   ipcMain.handle('photos:saveThumb', (_e, id: unknown, mtime: unknown, bytes: unknown) => {
     if (bytes instanceof Uint8Array) saveThumb(str(id), Number(mtime), bytes)
   })
+
+  // ── Vídeos dos eventos ─────────────────────────────────────────────────
+  registerVideoIpc()
 
   // ── IA (níveis 2 e 3 da seleção das fotos) ─────────────────────────────
   registerAiIpc()

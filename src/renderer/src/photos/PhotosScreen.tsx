@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent } from 'react'
 import type { Club } from '../../../shared/types'
-import type { ClubEvent, PhotoEntry } from '../../../shared/photos/types'
+import { isVideo, type ClubEvent, type PhotoEntry } from '../../../shared/photos/types'
 import { formatEventDate } from '../../../shared/photos/dates'
 import { confirmSuggestions, countPhotos, markPhotos, removePhotos } from '../../../shared/photos/library'
 import { errorMessage } from '../errors'
@@ -110,7 +110,7 @@ export function PhotosScreen({ club, photos }: Props) {
         <div className="row between">
           <div className="row">
             <button type="button" className="btn primary" onClick={() => void doImport('folders')} disabled={!!scan}>Importar pasta…</button>
-            <button type="button" className="btn secondary" onClick={() => void doImport('files')} disabled={!!scan}>Importar fotos…</button>
+            <button type="button" className="btn secondary" onClick={() => void doImport('files')} disabled={!!scan}>Importar ficheiros…</button>
             {counts.pending > 0 && (
               <button type="button" className="btn ghost" onClick={() => update((l) => confirmSuggestions(l, l.photos.map((p) => p.id)))}>
                 Confirmar as {counts.pending} sugestões
@@ -118,13 +118,13 @@ export function PhotosScreen({ club, photos }: Props) {
             )}
           </div>
           <span className="muted small">
-            {scan ? `A ler ${scan.done} de ${scan.total}…` : pendingThumbs > 0 ? `A preparar miniaturas… (${pendingThumbs})` : `${visible.length} ${visible.length === 1 ? 'foto' : 'fotos'}`}
+            {scan ? `A ler ${scan.done} de ${scan.total}…` : pendingThumbs > 0 ? `A preparar miniaturas… (${pendingThumbs})` : countLabel(visible)}
           </span>
         </div>
         {notice && <p className="alert warn small">{notice}</p>}
         {error && <p className="alert error small">{error}</p>}
         <p className="muted small hint">
-          As fotos ficam no computador: a app guarda só onde estão. Só entram no vídeo as fotos com evento confirmado.
+          As fotos e os vídeos ficam no computador: a app guarda só onde estão. Só entram no vídeo os que têm evento confirmado.
           Clica para escolher, Ctrl/Shift+clique para várias, ou arrasta à volta. Ctrl+A escolhe todas as visíveis.
         </p>
 
@@ -158,8 +158,8 @@ export function PhotosScreen({ club, photos }: Props) {
 
         {library.photos.length === 0 ? (
           <div className="photos-empty">
-            <p><strong>Ainda não há fotos desta época.</strong></p>
-            <p className="muted">Importa as pastas com as fotos dos eventos. A app sugere o evento de cada foto pela data (da câmara ou do nome do ficheiro, como nas fotos do WhatsApp).</p>
+            <p><strong>Ainda não há fotos nem vídeos desta época.</strong></p>
+            <p className="muted">Importa as pastas com as fotos e os vídeos dos eventos. A app sugere o evento de cada um pela data (da câmara ou do nome do ficheiro, como no WhatsApp).</p>
           </div>
         ) : (
           <PhotoGrid photos={visible} selected={selected} setSelected={setSelected} missing={missing} eventById={eventById} />
@@ -170,8 +170,17 @@ export function PhotosScreen({ club, photos }: Props) {
   )
 }
 
+/** "120 fotos · 8 vídeos" */
+function countLabel(list: PhotoEntry[]): string {
+  const v = list.filter((p) => isVideo(p)).length
+  const f = list.length - v
+  const parts = [`${f} ${f === 1 ? 'foto' : 'fotos'}`]
+  if (v) parts.push(`${v} ${v === 1 ? 'vídeo' : 'vídeos'}`)
+  return parts.join(' · ')
+}
+
 function importMessage(r: ImportResult): string {
-  const parts = [`${r.added} ${r.added === 1 ? 'foto nova' : 'fotos novas'}`]
+  const parts = [`${r.added} ${r.added === 1 ? 'ficheiro novo' : 'ficheiros novos'}`]
   if (r.relinked) parts.push(`${r.relinked} ${r.relinked === 1 ? 'reencontrada' : 'reencontradas'} noutro sítio`)
   if (r.duplicates) parts.push(`${r.duplicates} já estavam na lista`)
   return parts.join(' · ') + '.'

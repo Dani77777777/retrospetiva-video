@@ -1,6 +1,6 @@
 # Retrospetiva em Vídeo
 
-App de computador (Windows e Mac) que gera o **vídeo animado da retrospetiva da época** de um clube de Desbravadores, a partir dos dados do site do clube (Supabase), com as **fotos dos eventos** do ano e música à escolha.
+App de computador (Windows e Mac) que gera o **vídeo animado da retrospetiva da época** de um clube de Desbravadores, a partir dos dados do site do clube (Supabase), com as **fotos e os vídeos dos eventos** do ano e música à escolha.
 
 - **Transferir:** [última versão](https://github.com/Dani77777777/retrospetiva-video/releases/latest) (Windows: `RetrospetivaVideo-Setup-x.y.z.exe`; Mac: `RetrospetivaVideo-x.y.z-mac-universal.dmg`)
 - **Guia para os admins** (instalar, gerar o vídeo, fotos e IA): [GUIA-INSTALACAO.md](GUIA-INSTALACAO.md)
@@ -9,19 +9,27 @@ App de computador (Windows e Mac) que gera o **vídeo animado da retrospetiva da
 
 - Lê a retrospetiva da época (RPC `ranking_season_retrospective`) do site do clube. Só entra quem é da **coordenação** (`get_my_real_role() = 'coordenador'`). Épocas fechadas e a época aberta (esta com a marca **PROVISÓRIA**).
 - Três versões: **horizontal** 1920×1080 (TV/projetor, 2–3 min, ou 3–5 min com fotos), **vertical** 1080×1920 (Reels/stories) e **vertical curto** (45–58 s, para o estado do WhatsApp). MP4 H.264 + AAC, 30 fps.
-- Cenas com interruptores: Abertura, O clube em números, **O nosso ano** (fotos dos eventos), Jogos, Recordes, Melhor de cada classe, Famílias, Pódio e Fecho.
+- Cenas com interruptores: Abertura, O clube em números, **O nosso ano** (fotos e vídeos dos eventos), Jogos, Recordes, Melhor de cada classe, Famílias, Pódio e Fecho.
 - Música do computador (MP3/M4A), com entrada e saída suaves e, se quiseres, os cortes das cenas **acertados ao ritmo** da música.
 - Pré-visualização na app e exportação com progresso e cancelar.
 - Atualizações: automáticas no Windows; aviso de versão nova no Mac.
 
-### "O nosso ano": fotos dos eventos
+### "O nosso ano": fotos e vídeos dos eventos
 
-As fotos vêm **só do computador** (ficheiros ou pastas; JPG, PNG, WebP e HEIC do iPhone). A app guarda apenas onde estão e o evento de cada uma; nunca as envia para o site.
+As fotos e os vídeos vêm **só do computador** (ficheiros ou pastas; fotos JPG, PNG, WebP e HEIC do iPhone; vídeos MP4, MOV, M4V, 3GP, MKV, WebM e AVI, incluindo 4K HEVC e HDR). A app guarda apenas onde estão e o evento de cada um; nunca os envia para o site.
 
 1. **Marcar eventos:** a app sugere o evento de cada foto pela data (EXIF ou, nas fotos do WhatsApp, a data no nome do ficheiro) e o admin confirma.
 2. **Escolher para o vídeo:** a app dá uma nota a cada foto e pré-escolhe as melhores de cada evento; o admin revê sempre (ordem, capa, frase do evento).
 
-A nota tem três níveis, à escolha:
+**Vídeos.** Tudo com o ffmpeg que já vem com o Remotion (a app não instala nada):
+
+- Ao importar: `ffprobe` (duração, tamanho com a rotação, som, data de gravação; no WhatsApp a data do nome) e uma miniatura.
+- Análise: nitidez, luz e movimento ao longo do vídeo (2 amostras/s nos vídeos leves; nos 4K/HEVC só os fotogramas-chave, ~15× mais rápido) → o **melhor trecho** (6 s por omissão) e uma nota. A pré-seleção junta o melhor vídeo de cada evento (1 por omissão, nota ≥ 4).
+- O admin pode mudar o trecho (editor com o vídeo original, linha do tempo e curva da análise), a duração (3–15 s) e ligar o **som do vídeo** (a música baixa para 20 % durante o trecho).
+- Só os trechos escolhidos são convertidos, uma vez, para H.264 1080p a 30 fps (HDR convertido para BT.709), em `userData/videos-trechos`, e servidos pelo servidor local. Na cena, os vídeos ficam com a duração do trecho (as fotos é que esticam) e nunca são prolongados quando os cortes acertam ao compasso.
+- Testes: `npm test` (`video.test.ts`, `ourYearLayout.test.ts`) e `node scripts/smoke-videos.mjs "<pasta>" [- música]` (importar, analisar, cortar, exportar).
+
+A nota das fotos tem três níveis, à escolha:
 
 | Nível | Onde corre | O que faz |
 |---|---|---|
@@ -68,6 +76,7 @@ Outros comandos:
 - `npm run test:ai`: testa a IA contra um **servidor falso** que imita as APIs do Ollama, da Anthropic, da Gemini e da OpenAI (`scripts/mock-ai.mjs`). Não instala nada e não usa chaves verdadeiras.
 - `node scripts/smoke-ai.mjs "<pasta com fotos>"`: a IA de ponta a ponta na app, com o mesmo servidor falso.
 - `node scripts/smoke-ouryear.mjs "<pasta com fotos>"`: importar, analisar e exportar um MP4 com fotos.
+- `node scripts/smoke-videos.mjs "<pasta com fotos e vídeos>" [- música]`: o mesmo com vídeos (marca tudo no acampamento dos dados de exemplo, abre o editor do trecho, liga o som e exporta só a abertura e "O nosso ano").
 - `npm run stills`: fotogramas de verificação em `exports/stills/` (`--portrait`, `--short`, `--fotos "<pasta>"`).
 - `npm run bundle:remotion && npm run render:test`: exportação de teste.
 

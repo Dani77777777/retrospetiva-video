@@ -15,9 +15,10 @@ import { ExportPanel } from './ExportPanel'
 import { PhotosScreen } from '../photos/PhotosScreen'
 import { usePhotos } from '../photos/usePhotos'
 import { useVideoPhotos } from '../photos/useVideoPhotos'
+import { useVideoClips } from '../photos/useVideoClips'
 import { formatEventDate } from '../../../shared/photos/dates'
-import type { PhotoEntry } from '../../../shared/photos/types'
-import type { OurYear } from '../../../remotion/props'
+import { isVideo, type PhotoEntry } from '../../../shared/photos/types'
+import type { OurYear, OurYearPhoto } from '../../../remotion/props'
 
 type Props = {
   club: Club
@@ -119,21 +120,32 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
       return { event: e, photos: list, cover: sel?.cover ?? null, caption: sel?.caption ?? null }
     })
   }, [photos.library, photos.events, photos.missing])
-  const allChosen = useMemo(() => chosenByEvent.flatMap((x) => x.photos), [chosenByEvent])
+  const allChosen = useMemo(() => chosenByEvent.flatMap((x) => x.photos.filter((p) => !isVideo(p))), [chosenByEvent])
+  const allVideos = useMemo(() => chosenByEvent.flatMap((x) => x.photos.filter((p) => isVideo(p))), [chosenByEvent])
   const prepared = useVideoPhotos(allChosen)
+  const clips = useVideoClips(allVideos)
   const ourYear: OurYear | null = useMemo(() => {
     const events = chosenByEvent
       .map((x) => {
-        const ready = x.photos.filter((p) => prepared.ready[p.id])
+        // Fotos e trechos de vídeo pela ordem escolhida; só os que já estão preparados.
+        const items: { id: string; m: OurYearPhoto }[] = []
+        for (const p of x.photos) {
+          if (isVideo(p)) {
+            const c = clips.ready[p.id]
+            if (c) items.push({ id: p.id, m: { kind: 'video', src: c.src, poster: c.poster, aspect: c.aspect, duration: c.clip.duration, sound: c.clip.sound && !!p.video?.hasAudio } })
+          } else if (prepared.ready[p.id]) {
+            items.push({ id: p.id, m: { src: prepared.ready[p.id].url, aspect: prepared.ready[p.id].aspect } })
+          }
+        }
         return {
           id: x.event.id, title: x.event.title, date: formatEventDate(x.event, club.timeZone), location: x.event.location, caption: x.caption,
-          photos: ready.map((p) => ({ src: prepared.ready[p.id].url, aspect: prepared.ready[p.id].aspect })),
-          cover: Math.max(0, ready.findIndex((p) => p.id === x.cover)),
+          photos: items.map((i) => i.m),
+          cover: Math.max(0, items.findIndex((i) => i.id === x.cover)),
         }
       })
       .filter((e) => e.photos.length)
     return events.length ? { events } : null
-  }, [chosenByEvent, prepared.ready, club.timeZone])
+  }, [chosenByEvent, prepared.ready, clips.ready, club.timeZone])
   const photosPerEvent = useMemo(() => (ourYear?.events ?? []).map((e) => e.photos.length), [ourYear])
 
   const withData = useMemo(() => (data ? scenesWithData(data.retro.highlights, photosPerEvent) : []), [data, photosPerEvent])
@@ -314,18 +326,27 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
               )}
               {plan.long && (
                 <p className="alert warn">
-                  Com as fotos escolhidas o vídeo dura {formatDuration(plan.totalFrames)}, mais de {plan.maxSeconds / 60} minutos.
-                  Escolhe menos fotos por evento (em Fotos dos eventos → 2. Escolher para o vídeo) ou desliga algumas cenas.
+                  Com as fotos e os vídeos escolhidos o vídeo dura {formatDuration(plan.totalFrames)}, mais de {plan.maxSeconds / 60} minutos.
+                  Escolhe menos fotos ou trechos de vídeo mais curtos (em Fotos dos eventos → 2. Escolher para o vídeo) ou desliga algumas cenas.
                 </p>
               )}
               {prepared.progress && (
                 <p className="muted small">A preparar as fotos para o vídeo… {prepared.progress.done} de {prepared.progress.total}</p>
               )}
+              {clips.progress && (
+                <p className="muted small">
+                  A preparar os vídeos… {clips.progress.done + 1} de {clips.progress.total} ({Math.round(clips.progress.fraction * 100)} %)
+                  <span className="muted"> · os vídeos 4K demoram um pouco</span>
+                </p>
+              )}
+              {clips.errors.length > 0 && (
+                <p className="alert warn small">{clips.errors.length} {clips.errors.length === 1 ? 'vídeo não abriu e fica' : 'vídeos não abriram e ficam'} fora do vídeo: {clips.errors.slice(0, 3).join(' · ')}</p>
+              )}
               {prepared.errors.length > 0 && (
                 <p className="alert warn small">{prepared.errors.length} {prepared.errors.length === 1 ? 'foto não abriu e fica' : 'fotos não abriram e ficam'} fora do vídeo: {prepared.errors.slice(0, 3).join(' · ')}</p>
               )}
               <div className="export-area">
-                <ExportPanel videoProps={videoProps} totalFrames={plan.totalFrames} fileName={fileName} onBusy={setExporting} blocked={prepared.progress ? 'A preparar as fotos…' : null} />
+                <ExportPanel videoProps={videoProps} totalFrames={plan.totalFrames} fileName={fileName} onBusy={setExporting} blocked={prepared.progress ? 'A preparar as fotos…' : clips.progress ? 'A preparar os vídeos…' : null} />
               </div>
             </section>
           </div>

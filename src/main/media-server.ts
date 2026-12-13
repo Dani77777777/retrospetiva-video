@@ -1,11 +1,12 @@
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
-import { createServer, type Server } from 'node:http'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { extname, join } from 'node:path'
 import { userDir } from './paths'
 import type { AddressInfo } from 'node:net'
 
-// Servidor local (só 127.0.0.1) que serve a música escolhida. Serve a pré-visualização
+// Servidor local (só 127.0.0.1) que serve a música escolhida, as fotos preparadas e os
+// trechos dos vídeos dos eventos. Serve a pré-visualização
 // (Remotion Player) e a exportação (o Chrome do Remotion e o compositor descarregam a
 // música por http). Só responde ao ficheiro escolhido, num endereço com um código
 // aleatório; não serve mais nada do computador.
@@ -19,6 +20,37 @@ let current: { token: string; path: string; type: string; ext: string } | null =
 const photoToken = randomBytes(16).toString('hex')
 export const videoPhotosDir = () => join(userDir(), 'fotos-video')
 const PHOTO_FILE = /^[a-f0-9]{1,40}-\d{1,16}\.jpg$/
+/** Trechos dos vídeos dos eventos já convertidos (H.264) e a imagem do início de cada um. */
+export const videoClipsDir = () => join(userDir(), 'videos-trechos')
+export const CLIP_FILE = /^[a-f0-9]{1,40}-\d{1,16}-\d{1,7}-\d{1,4}\.(mp4|jpg)$/
+
+/** Envia um ficheiro, com pedidos parciais (o <video> e o compositor do Remotion usam-nos). */
+function sendFile(req: IncomingMessage, res: ServerResponse, path: string, type: string) {
+  let size: number
+  try {
+    size = statSync(path).size
+  } catch {
+    res.writeHead(404); res.end(); return
+  }
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
+  if (range) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+    if (start >= size || start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` }); res.end(); return
+    }
+    res.writeHead(206, {
+      'Content-Type': type, 'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1,
+    })
+    if (req.method === 'HEAD') { res.end(); return }
+    createReadStream(path, { start, end }).pipe(res)
+    return
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': size })
+  if (req.method === 'HEAD') { res.end(); return }
+  createReadStream(path).pipe(res)
+}
 
 function ensureServer(): Promise<number> {
   if (server) return Promise.resolve(port)
@@ -38,34 +70,18 @@ function ensureServer(): Promise<number> {
         createReadStream(file).pipe(res)
         return
       }
+      // Trechos dos vídeos dos eventos (H.264) e a imagem do início de cada um.
+      const c = /^\/trecho\/([a-f0-9]{32})\/([^/]+)$/.exec((req.url ?? '').split('?')[0])
+      if (c) {
+        if (c[1] !== photoToken || !CLIP_FILE.test(c[2]) || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404); res.end(); return }
+        sendFile(req, res, join(videoClipsDir(), c[2]), c[2].endsWith('.mp4') ? 'video/mp4' : 'image/jpeg')
+        return
+      }
       const m = /^\/musica\/([a-f0-9]{32})\.[a-z0-9]+$/.exec((req.url ?? '').split('?')[0])
       if (!current || !m || m[1] !== current.token || (req.method !== 'GET' && req.method !== 'HEAD')) {
         res.writeHead(404); res.end(); return
       }
-      let size: number
-      try {
-        size = statSync(current.path).size
-      } catch {
-        res.writeHead(404); res.end(); return
-      }
-      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
-      if (range) {
-        const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
-        const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
-        if (start >= size || start > end) {
-          res.writeHead(416, { 'Content-Range': `bytes */${size}` }); res.end(); return
-        }
-        res.writeHead(206, {
-          'Content-Type': current.type, 'Accept-Ranges': 'bytes',
-          'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1,
-        })
-        if (req.method === 'HEAD') { res.end(); return }
-        createReadStream(current.path, { start, end }).pipe(res)
-        return
-      }
-      res.writeHead(200, { 'Content-Type': current.type, 'Accept-Ranges': 'bytes', 'Content-Length': size })
-      if (req.method === 'HEAD') { res.end(); return }
-      createReadStream(current.path).pipe(res)
+      sendFile(req, res, current.path, current.type)
     })
     s.on('error', reject)
     s.listen(0, '127.0.0.1', () => {
@@ -103,6 +119,12 @@ export async function videoPhotoUrls(items: { id: string; mtimeMs: number }[]): 
     if (existsSync(join(videoPhotosDir(), name))) out[it.id] = `http://127.0.0.1:${p}/foto/${photoToken}/${name}`
   }
   return out
+}
+
+/** Endereço de um trecho de vídeo (ou da imagem dele) já guardado em videoClipsDir(). */
+export async function clipUrl(name: string): Promise<string> {
+  const p = await ensureServer()
+  return `http://127.0.0.1:${p}/trecho/${photoToken}/${name}`
 }
 
 /** Guarda uma foto preparada (JPEG) e devolve o endereço dela. */

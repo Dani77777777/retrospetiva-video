@@ -3,7 +3,8 @@ import { AbsoluteFill, Html5Audio } from 'remotion'
 import { linearTiming, TransitionSeries } from '@remotion/transitions'
 import { fade } from '@remotion/transitions/fade'
 import type { SceneId } from '../shared/scenes'
-import { BeatCtx, ProvisionalBadge, SceneStartCtx, VideoCtx } from './components'
+import { BeatCtx, makeBeats, ProvisionalBadge, SceneStartCtx, VideoCtx } from './components'
+import { duckFactor, layoutOurYear, soundRanges } from './ourYearLayout'
 import { musicVolume, planForProps, TRANSITION_FRAMES } from './timeline'
 import type { VideoProps } from './props'
 import { C } from './theme'
@@ -33,6 +34,12 @@ const SCENE_COMPONENTS: Record<SceneId, ComponentType<{ frames: number }>> = {
 export function Retrospetiva(props: VideoProps) {
   const plan = useMemo(() => planForProps(props), [props])
   const beatCtx = useMemo(() => ({ beats: plan.beats, bars: plan.bars }), [plan])
+  // A música baixa durante os vídeos dos eventos que têm o som ligado.
+  const duck = useMemo(() => {
+    const sc = plan.scenes.find((s) => s.id === 'nossoano')
+    if (!sc) return []
+    return soundRanges(layoutOurYear(props.ourYear, sc.frames, makeBeats(plan.beats, plan.bars, sc.start).bar), sc.start)
+  }, [plan, props.ourYear])
   return (
     <VideoCtx.Provider value={props}>
     <BeatCtx.Provider value={beatCtx}>
@@ -58,7 +65,7 @@ export function Retrospetiva(props: VideoProps) {
           <Html5Audio
             src={props.music.src}
             crossOrigin="anonymous"
-            volume={(f) => musicVolume(f, { totalFrames: plan.totalFrames, musicSeconds: props.music!.durationInSeconds, volume: props.music!.volume })}
+            volume={(f) => musicVolume(f, { totalFrames: plan.totalFrames, musicSeconds: props.music!.durationInSeconds, volume: props.music!.volume }) * duckFactor(f, duck)}
           />
         )}
       </AbsoluteFill>
