@@ -5,7 +5,8 @@ import { detectBeat, type BeatInfo } from '../../shared/beat'
 
 const SAMPLE_RATE = 11025
 
-export async function analyzeBeat(url: string): Promise<BeatInfo | null> {
+/** Ritmo e momento em que a música acaba mesmo (sem o silêncio do fim do ficheiro). */
+export async function analyzeMusic(url: string): Promise<{ beat: BeatInfo | null; seconds: number }> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Não consegui ler a música.')
   const data = await res.arrayBuffer()
@@ -20,5 +21,24 @@ export async function analyzeBeat(url: string): Promise<BeatInfo | null> {
   }
   // Deixa a interface respirar antes da análise.
   await new Promise((r) => setTimeout(r, 0))
-  return detectBeat(mono, audio.sampleRate)
+  return { beat: detectBeat(mono, audio.sampleRate), seconds: soundEnd(mono, audio.sampleRate) }
+}
+
+/**
+ * Onde acaba o som (segundos). Muitos ficheiros têm alguns segundos de silêncio no fim, que
+ * deixariam um buraco antes da música seguinte.
+ */
+export function soundEnd(x: Float32Array, rate: number): number {
+  const w = Math.round(rate / 20)
+  const rms: number[] = []
+  for (let i = 0; i < x.length; i += w) {
+    let s = 0
+    const end = Math.min(x.length, i + w)
+    for (let j = i; j < end; j++) s += x[j] * x[j]
+    rms.push(Math.sqrt(s / (end - i)))
+  }
+  const limit = rms.reduce((a, b) => Math.max(a, b), 0) * 0.01
+  let last = rms.length - 1
+  while (last > 0 && rms[last] <= limit) last--
+  return last > 0 ? Math.min(x.length, (last + 1) * w + rate / 4) / rate : x.length / rate
 }

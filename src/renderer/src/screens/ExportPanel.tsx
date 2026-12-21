@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RenderProgress } from '../../../shared/types'
 import type { VideoProps } from '../../../remotion/props'
-import { formatDuration, FPS, musicTooShort } from '../../../remotion/timeline'
+import { formatDuration, FPS } from '../../../remotion/timeline'
+import { musicMissing, musicSeconds } from '../../../remotion/music'
 import { errorMessage } from '../errors'
 
 type Props = {
@@ -61,12 +62,13 @@ export function ExportPanel({ videoProps, totalFrames, fileName, onBusy, blocked
     }
   }
 
+  const music = videoProps.music
+  const missing = music ? musicMissing(music.tracks, totalFrames) : 0
+
   const onExport = () => {
-    if (videoProps.music && musicTooShort(videoProps.music.durationInSeconds, totalFrames)) setState({ kind: 'confirm-short' })
+    if (missing > 0) setState({ kind: 'confirm-short' })
     else void begin()
   }
-
-  const music = videoProps.music
 
   return (
     <>
@@ -79,10 +81,10 @@ export function ExportPanel({ videoProps, totalFrames, fileName, onBusy, blocked
 
       {state.kind === 'confirm-short' && music && (
         <Modal>
-          <h3>A música é mais curta do que o vídeo</h3>
+          <h3>A música não chega ao fim do vídeo</h3>
           <p>
-            A música dura <strong>{secs(music.durationInSeconds)}</strong> e o vídeo <strong>{formatDuration(totalFrames)}</strong>.
-            Os últimos <strong>{secs(totalFrames / FPS - music.durationInSeconds)}</strong> do vídeo ficam sem música.
+            {music.tracks.length > 1 ? 'As músicas duram' : 'A música dura'} <strong>{secs(musicSeconds(music.tracks))}</strong> e o vídeo <strong>{formatDuration(totalFrames)}</strong>.
+            Os últimos <strong>{secs(missing)}</strong> do vídeo ficam sem música. Podes voltar e juntar outra.
           </p>
           <div className="row end">
             <button type="button" className="btn ghost" onClick={() => setState({ kind: 'idle' })}>Voltar</button>

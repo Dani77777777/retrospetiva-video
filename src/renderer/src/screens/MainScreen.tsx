@@ -58,7 +58,7 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [prefs, setPrefs] = useState<Prefs>(readPrefs)
-  const [music, setMusic] = useState<Music | null>(null)
+  const [music, setMusic] = useState<Music[]>([])
   const [exporting, setExporting] = useState(false)
   const [tab, setTab] = useState<'video' | 'fotos'>('video')
 
@@ -161,7 +161,7 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
       photos: data.photos,
       hidePhotos: prefs.hidePhotos,
       scenes: enabled,
-      music: music ? { src: music.url, durationInSeconds: music.durationInSeconds, volume: prefs.volume, beat: music.beat } : null,
+      music: music.length ? { tracks: music.map((m) => ({ src: m.url, durationInSeconds: m.durationInSeconds, beat: m.beat })), volume: prefs.volume } : null,
       syncToMusic: prefs.sync,
       format: prefs.version === 'landscape' ? 'landscape' : 'portrait',
       cut: prefs.version === 'short' ? 'short' : 'full',

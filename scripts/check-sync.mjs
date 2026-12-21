@@ -31,7 +31,7 @@ const music = decode(musicFile)
 const beat = L.detectBeat(music, SR)
 const plan = L.planForProps({
   highlights: L.DEMO_HIGHLIGHTS, scenes: L.SCENES.map((s) => s.id), syncToMusic: true, cut: process.argv.includes('--short') ? 'short' : 'full',
-  music: { src: '', volume: 1, durationInSeconds: music.length / SR, beat },
+  music: { tracks: [{ src: '', durationInSeconds: music.length / SR, beat }], volume: 1 },
 })
 const cuts = plan.scenes.slice(1).map((s) => (s.start + L.TRANSITION_FRAMES / 2) / L.FPS)
 const end = plan.totalFrames / L.FPS

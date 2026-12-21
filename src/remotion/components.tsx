@@ -1,6 +1,7 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
 import { AbsoluteFill, Easing, Img, interpolate, random, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { SECTION_LABELS, shortName, type HighlightPerson } from '../shared/highlights'
+import { localGap } from '../shared/beat'
 import { BODY, C, DISPLAY, SECTION_COLORS, fmt } from './theme'
 import type { VideoProps } from './props'
 
@@ -60,7 +61,7 @@ export type Beats = ReturnType<typeof makeBeats>
 
 /** O mesmo que useBeats, fora dos componentes (ex.: para saber onde caem os vídeos com som). */
 export function makeBeats(beats: number[], bars: number[], start: number) {
-  const beatLen = beats.length >= 2 ? beats[1] - beats[0] : 15
+  const beatLen = (local: number) => localGap(beats, start + local, 15)
   const nearest = (list: number[], local: number, min: number, max: number, reach: number) => {
     if (!list.length) return null
     const g = start + local
@@ -77,16 +78,16 @@ export function makeBeats(beats: number[], bars: number[], start: number) {
   }
   /** Batida mais próxima (dentro de 1,5 batidas), entre min e max. */
   const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-  const beat = (local: number, min = 0, max = Infinity) => nearest(beats, local, min, max, beatLen * 1.5) ?? clamp(local, min, max)
+  const beat = (local: number, min = 0, max = Infinity) => nearest(beats, local, min, max, beatLen(local) * 1.5) ?? clamp(local, min, max)
   /** Início de compasso mais próximo (dentro de um compasso); senão a batida mais próxima. */
-  const bar = (local: number, min = 0, max = Infinity) => nearest(bars, local, min, max, beatLen * 4) ?? beat(local, min, max)
+  const bar = (local: number, min = 0, max = Infinity) => nearest(bars, local, min, max, beatLen(local) * 4) ?? beat(local, min, max)
   /** Vários momentos, cada um na sua batida (sempre por ordem e sem repetir batidas). */
   const seq = (locals: number[]) => {
     const out: number[] = []
     let prev = -Infinity
     for (const t of locals) {
       const v = beat(t, prev === -Infinity ? 0 : prev + 1)
-      const val = v <= prev ? prev + Math.max(4, Math.round(beatLen / 2)) : v
+      const val = v <= prev ? prev + Math.max(4, Math.round(beatLen(t) / 2)) : v
       out.push(val)
       prev = val
     }

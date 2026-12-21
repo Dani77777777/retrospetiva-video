@@ -54,7 +54,7 @@ try {
   await page.locator('.music-name').waitFor({ timeout: 10000 })
   console.log('Aviso no painel:', await page.locator('.panel .alert.warn.small').innerText())
   await page.getByRole('button', { name: 'Exportar MP4' }).click()
-  await page.getByText('A música é mais curta do que o vídeo').waitFor({ timeout: 5000 })
+  await page.getByText('A música não chega ao fim do vídeo').waitFor({ timeout: 5000 })
   console.log('Aviso antes de exportar:', (await page.locator('.modal p').first().innerText()).replace(/\s+/g, ' '))
   await page.getByRole('button', { name: 'Voltar' }).click()
 
@@ -73,8 +73,9 @@ try {
 
   // 3. Música comprida (fade out no fim) + volume 60% → exportação completa.
   await stubDialogs({ open: longMusic, save: out })
-  await page.getByRole('button', { name: 'Trocar' }).click()
-  await page.getByText(/baixa com fade out/).waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: /^Tirar / }).click()
+  await page.getByText('Escolher música…').click()
+  await page.getByText(/o som baixa nos últimos/).waitFor({ timeout: 20000 })
   console.log('Ritmo:', (await page.locator('.beat').innerText()).replace(/\s+/g, ' '))
   console.log('Duração com a música:', await page.locator('.duration').innerText())
   await page.locator('.volume input').fill('60')

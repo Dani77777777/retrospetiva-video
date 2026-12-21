@@ -244,6 +244,20 @@ function trackBeats(env: Float32Array, period: number, tightness = 100): number[
 /** Ritmo utilizável (detetado com confiança suficiente)? */
 export const beatUsable = (b: BeatInfo | null | undefined): b is BeatInfo => !!b && b.confidence >= CONFIDENCE_MIN
 
+/**
+ * Intervalo entre batidas (ou compassos) perto de `v`. Com várias músicas o andamento muda a
+ * meio do vídeo; a mediana dos três intervalos à volta ignora o buraco ou a emenda entre elas.
+ */
+export function localGap(list: number[], v: number, fallback: number): number {
+  let lo = 0, hi = list.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (list[mid] <= v) lo = mid; else hi = mid - 1
+  }
+  const gaps = [lo - 1, lo, lo + 1].filter((i) => i >= 0 && i + 1 < list.length).map((i) => list[i + 1] - list[i]).sort((a, b) => a - b)
+  return gaps.length ? gaps[gaps.length === 3 ? 1 : 0] : fallback
+}
+
 /** Momentos (em segundos) das batidas até `until`. */
 export function beatTimes(b: BeatInfo, until: number): number[] {
   return b.beats.filter((t) => t < until)

@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { formatDuration, FPS, MUSIC_FADE_IN_SECONDS, MUSIC_FADE_OUT_SECONDS, musicTooShort } from '../../../remotion/timeline'
+import { useRef, useState } from 'react'
+import { formatDuration, FPS } from '../../../remotion/timeline'
+import { MUSIC_CROSSFADE_SECONDS, MUSIC_FADE_OUT_SECONDS, musicMissing, musicSeconds, placeTracks } from '../../../remotion/music'
 import { errorMessage } from '../errors'
 import { beatUsable, type BeatInfo } from '../../../shared/beat'
-import { analyzeBeat } from '../beat-analysis'
+import { analyzeMusic } from '../beat-analysis'
 
 export type Music = { url: string; name: string; durationInSeconds: number; beat: BeatInfo | null }
 
@@ -20,74 +21,128 @@ function readDuration(url: string): Promise<number> {
 const secs = (s: number) => formatDuration(Math.round(s * FPS))
 
 type Props = {
-  music: Music | null
+  music: Music[]
   volume: number
   totalFrames: number
   disabled?: boolean
-  onChange: (m: Music | null) => void
+  onChange: (update: (list: Music[]) => Music[]) => void
   onVolume: (v: number) => void
   sync: boolean
   onSync: (v: boolean) => void
 }
 
+/** As músicas do vídeo: escolher uma ou várias, pôr por ordem (arrastar ou setas) e tirar. */
 export function MusicPanel({ music, volume, totalFrames, disabled, onChange, onVolume, sync, onSync }: Props) {
-  const [busy, setBusy] = useState<false | 'abrir' | 'ritmo'>(false)
+  const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [over, setOver] = useState<number | null>(null)
+  const dragged = useRef<number | null>(null)
+  const locked = !!disabled || !!busy
 
-  const pick = async () => {
+  const add = async () => {
     setError(null)
-    setBusy('abrir')
+    setBusy('A abrir…')
     try {
-      const f = await window.api.music.pick()
-      if (!f) return
-      const durationInSeconds = await readDuration(f.url)
-      setBusy('ritmo')
-      // Se a análise falhar, a música serve na mesma (sem sincronização).
-      const beat = await analyzeBeat(f.url).catch(() => null)
-      onChange({ ...f, durationInSeconds, beat })
+      const files = await window.api.music.pick()
+      const failed: string[] = []
+      for (const [i, f] of files.entries()) {
+        setBusy(files.length > 1 ? `A ouvir o ritmo… ${i + 1} de ${files.length}` : 'A ouvir o ritmo…')
+        try {
+          const duration = await readDuration(f.url)
+          // Se a análise falhar, a música serve na mesma (sem sincronização).
+          const { beat, seconds } = await analyzeMusic(f.url).catch(() => ({ beat: null, seconds: duration }))
+          onChange((list) => [...list, { ...f, durationInSeconds: seconds, beat }])
+        } catch {
+          failed.push(f.name)
+          void window.api.music.remove(f.url)
+        }
+      }
+      if (failed.length) setError(`Não consegui ler ${failed.join(', ')}. Experimenta outro ficheiro MP3 ou M4A.`)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
-  const short = music ? musicTooShort(music.durationInSeconds, totalFrames) : false
+  const move = (from: number, to: number) => onChange((list) => {
+    if (to < 0 || to >= list.length || from === to) return list
+    const next = [...list]
+    next.splice(to, 0, ...next.splice(from, 1))
+    return next
+  })
+  const remove = (m: Music) => {
+    void window.api.music.remove(m.url)
+    onChange((list) => list.filter((x) => x.url !== m.url))
+  }
+
+  const placed = placeTracks(music, totalFrames)
+  const missing = musicMissing(music, totalFrames)
+  const many = music.length > 1
 
   return (
     <section className="panel">
-      <h2>Música</h2>
-      {!music ? (
-        <>
-          <p className="muted small">Escolhe um ficheiro MP3 ou M4A do computador. Começa com fade in de {MUSIC_FADE_IN_SECONDS} s.</p>
-          <button type="button" className="btn secondary" onClick={pick} disabled={!!busy || disabled}>{busy === 'ritmo' ? 'A ouvir o ritmo…' : busy ? 'A abrir…' : 'Escolher música…'}</button>
-        </>
+      <h2>{many ? 'Músicas' : 'Música'}</h2>
+      {music.length === 0 ? (
+        <p className="muted small">Escolhe um ou vários ficheiros MP3 ou M4A do computador. Se uma música não chegar para o vídeo todo, junta outras: tocam umas a seguir às outras, pela ordem que quiseres.</p>
       ) : (
         <>
-          <div className="music-file">
-            <span className="music-icon">♪</span>
-            <span className="music-name" title={music.name}>{music.name}</span>
-            <span className="muted small">{secs(music.durationInSeconds)}</span>
-          </div>
-          <BeatStatus music={music} sync={sync} disabled={!!disabled} onSync={onSync} />
+          <ol className="music-list" aria-label="Músicas pela ordem em que tocam">
+            {music.map((m, i) => {
+              const p = placed[i]
+              return (
+                <li
+                  key={m.url}
+                  className={`music-file ${p ? '' : 'unused'} ${over === i ? 'over' : ''}`}
+                  draggable={many && !locked}
+                  onDragStart={(e) => { dragged.current = i; e.dataTransfer.effectAllowed = 'move' }}
+                  onDragOver={(e) => { if (dragged.current !== null) { e.preventDefault(); setOver(i) } }}
+                  onDragEnd={() => { dragged.current = null; setOver(null) }}
+                  onDrop={(e) => { e.preventDefault(); if (dragged.current !== null) move(dragged.current, i); dragged.current = null; setOver(null) }}
+                >
+                  <span className="music-icon" aria-hidden>{many ? i + 1 : '♪'}</span>
+                  <span className="music-info">
+                    <span className="music-name" title={m.name}>{m.name}</span>
+                    <span className="muted small">
+                      {p ? `${formatDuration(p.from)} – ${formatDuration(p.from + p.frames)}` : 'Não chega a tocar'} · dura {secs(m.durationInSeconds)}
+                    </span>
+                  </span>
+                  <span className="music-actions">
+                    {many && (
+                      <>
+                        <button type="button" className="icon" disabled={locked || i === 0} onClick={() => move(i, i - 1)} aria-label={`Subir ${m.name}`} title="Tocar antes">↑</button>
+                        <button type="button" className="icon" disabled={locked || i === music.length - 1} onClick={() => move(i, i + 1)} aria-label={`Descer ${m.name}`} title="Tocar depois">↓</button>
+                      </>
+                    )}
+                    <button type="button" className="icon" disabled={locked} onClick={() => remove(m)} aria-label={`Tirar ${m.name}`} title="Tirar">✕</button>
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+          {missing > 0 ? (
+            <p className="alert warn small">
+              {many ? 'As músicas duram' : 'A música dura'} {secs(musicSeconds(music))} e o vídeo {formatDuration(totalFrames)}: faltam {secs(missing)}. Junta outra música ou o fim fica sem som.
+            </p>
+          ) : (
+            <p className="muted small">
+              {many ? 'As músicas chegam' : 'A música chega'} para o vídeo todo ({formatDuration(totalFrames)}).
+              {placed.length > 1 && ` Passam de uma para a outra misturadas durante ${MUSIC_CROSSFADE_SECONDS} s.`}
+              {placed.at(-1)!.fadeOut > 0 && ` No fim, o som baixa nos últimos ${MUSIC_FADE_OUT_SECONDS} s.`}
+            </p>
+          )}
+        </>
+      )}
+      <button type="button" className={`btn ${missing > 0 ? 'primary' : 'secondary'} small music-add`} onClick={() => void add()} disabled={locked}>
+        {busy ?? (music.length ? '+ Juntar música' : 'Escolher música…')}
+      </button>
+      {music.length > 0 && (
+        <>
+          <BeatStatus music={music.slice(0, placed.length)} sync={sync} disabled={!!disabled} onSync={onSync} />
           <label className="volume">
             Volume <strong>{Math.round(volume * 100)}%</strong>
             <input type="range" min={0} max={100} step={5} value={Math.round(volume * 100)} disabled={disabled} onChange={(e) => onVolume(Number(e.target.value) / 100)} />
           </label>
-          {short ? (
-            <p className="alert warn small">
-              A música dura {secs(music.durationInSeconds)} e o vídeo {formatDuration(totalFrames)}: os últimos{' '}
-              {secs(totalFrames / FPS - music.durationInSeconds)} ficam sem música.
-            </p>
-          ) : (
-            <p className="muted small">
-              A música é mais comprida do que o vídeo ({formatDuration(totalFrames)}): baixa com fade out nos últimos {MUSIC_FADE_OUT_SECONDS} s.
-            </p>
-          )}
-          <div className="row">
-            <button type="button" className="btn ghost small" onClick={pick} disabled={!!busy || disabled}>{busy === 'ritmo' ? 'A ouvir o ritmo…' : 'Trocar'}</button>
-            <button type="button" className="btn ghost small" disabled={disabled} onClick={() => { void window.api.music.clear(); onChange(null) }}>Tirar a música</button>
-          </div>
         </>
       )}
       {error && <p className="alert error">{error}</p>}
@@ -96,8 +151,10 @@ export function MusicPanel({ music, volume, totalFrames, disabled, onChange, onV
 }
 
 /** BPM detetado e o interruptor "Sincronizar com o ritmo". */
-function BeatStatus({ music, sync, disabled, onSync }: { music: Music; sync: boolean; disabled: boolean; onSync: (v: boolean) => void }) {
-  const ok = beatUsable(music.beat)
+function BeatStatus({ music, sync, disabled, onSync }: { music: Music[]; sync: boolean; disabled: boolean; onSync: (v: boolean) => void }) {
+  const good = music.filter((m) => beatUsable(m.beat))
+  const ok = good.length > 0
+  const bpm = good.map((m) => Math.round(m.beat!.bpm)).join(', ')
   return (
     <div className="beat">
       <label className={`switch ${ok && !disabled ? '' : 'disabled'}`}>
@@ -107,9 +164,10 @@ function BeatStatus({ music, sync, disabled, onSync }: { music: Music; sync: boo
       <span>
         <strong>Sincronizar com o ritmo</strong>
         <span className="muted small block">
-          {ok
-            ? `♪ ${Math.round(music.beat!.bpm)} BPM: os cortes caem no início dos compassos e as entradas nas batidas.`
-            : 'Ritmo não detetado (música sem batida marcada): ficam os tempos normais.'}
+          {!ok
+            ? 'Ritmo não detetado (música sem batida marcada): ficam os tempos normais.'
+            : `♪ ${bpm} BPM: os cortes caem no início dos compassos e as entradas nas batidas.`}
+          {ok && good.length < music.length && ` Em ${music.length - good.length} de ${music.length} músicas não há batida marcada: aí ficam os tempos normais.`}
         </span>
       </span>
     </div>

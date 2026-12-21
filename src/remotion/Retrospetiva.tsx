@@ -1,11 +1,12 @@
 import { useMemo, type ComponentType } from 'react'
-import { AbsoluteFill, Html5Audio } from 'remotion'
+import { AbsoluteFill } from 'remotion'
 import { linearTiming, TransitionSeries } from '@remotion/transitions'
 import { fade } from '@remotion/transitions/fade'
 import type { SceneId } from '../shared/scenes'
 import { BeatCtx, makeBeats, ProvisionalBadge, SceneStartCtx, VideoCtx } from './components'
 import { duckFactor, layoutOurYear, soundRanges } from './ourYearLayout'
-import { musicVolume, planForProps, TRANSITION_FRAMES } from './timeline'
+import { MusicTracks } from './MusicTracks'
+import { planForProps, TRANSITION_FRAMES } from './timeline'
 import type { VideoProps } from './props'
 import { C } from './theme'
 import { Abertura } from './scenes/Abertura'
@@ -61,13 +62,7 @@ export function Retrospetiva(props: VideoProps) {
           })}
         </TransitionSeries>
         {props.provisional && <ProvisionalBadge />}
-        {props.music && (
-          <Html5Audio
-            src={props.music.src}
-            crossOrigin="anonymous"
-            volume={(f) => musicVolume(f, { totalFrames: plan.totalFrames, musicSeconds: props.music!.durationInSeconds, volume: props.music!.volume }) * duckFactor(f, duck)}
-          />
-        )}
+        {props.music && <MusicTracks music={props.music} totalFrames={plan.totalFrames} duck={(f) => duckFactor(f, duck)} />}
       </AbsoluteFill>
     </BeatCtx.Provider>
     </VideoCtx.Provider>

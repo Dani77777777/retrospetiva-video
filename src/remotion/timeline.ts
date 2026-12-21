@@ -7,7 +7,8 @@
 // o vídeo fica mais curto do que 2 minutos em vez de ficar parado.
 
 import type { SeasonHighlights } from '../shared/highlights'
-import { barTimes, beatTimes, beatUsable } from '../shared/beat'
+import { localGap } from '../shared/beat'
+import { musicBeats } from './music'
 import type { VideoProps } from './props'
 import {
   SCENES, clubStats, familiesToShow, gameChampions, mediaOf, playedGames, podium, records, scenesWithData, sectionChampions,
@@ -150,14 +151,15 @@ export function snapToBars(frames: number[], bars: number[], lim: { min: number;
   const starts: number[] = [0]
   for (let i = 0; i < n - 1; i++) starts.push(starts[i] + frames[i] - T)
   const naturalEnd = starts[n - 1] + frames[n - 1]
-  const barLen = bars.length >= 2 ? bars[1] - bars[0] : 60
+  const barLen = (at: number) => localGap(bars, at, 60)
   const lastBar = bars[bars.length - 1]
 
   const nearest = (target: number, min: number, max = Infinity) => {
     let best: number | null = null
+    const reach = barLen(target)
     for (const b of bars) {
       if (b < min || b > max) continue
-      if (Math.abs(b - target) > barLen) continue
+      if (Math.abs(b - target) > reach) continue
       if (best === null || Math.abs(b - target) < Math.abs(best - target)) best = b
     }
     return best
@@ -167,7 +169,7 @@ export function snapToBars(frames: number[], bars: number[], lim: { min: number;
   for (let i = 1; i < n; i++) {
     const mid = starts[i] + T / 2
     const min = newStarts[i - 1] + MIN_SCENE_FRAMES + T / 2
-    const snapped = mid <= lastBar + barLen / 2 ? nearest(mid, min) : null
+    const snapped = mid <= lastBar + barLen(lastBar) / 2 ? nearest(mid, min) : null
     newStarts.push(snapped !== null ? Math.round(snapped - T / 2) : Math.max(starts[i], min - T / 2))
   }
   // Fim do vídeo: também num início de compasso, dentro da duração da versão (nunca acima do máximo:
@@ -175,7 +177,7 @@ export function snapToBars(frames: number[], bars: number[], lim: { min: number;
   const minEnd = newStarts[n - 1] + MIN_SCENE_FRAMES
   const maxEnd = lim.max * FPS
   let end = naturalEnd + (newStarts[n - 1] - starts[n - 1])
-  if (naturalEnd <= lastBar + barLen / 2) {
+  if (naturalEnd <= lastBar + barLen(lastBar) / 2) {
     const inRange = nearest(naturalEnd, Math.max(minEnd, lim.min * FPS), maxEnd)
     end = inRange ?? nearest(naturalEnd, minEnd, Math.max(maxEnd, naturalEnd)) ?? Math.max(end, minEnd)
   } else {
@@ -188,10 +190,7 @@ export function snapToBars(frames: number[], bars: number[], lim: { min: number;
 
 /** O plano do vídeo a partir dos props (com o ritmo da música, se estiver ligado e for detetado). */
 export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'music' | 'syncToMusic' | 'cut' | 'ourYear'>): VideoPlan {
-  const m = p.music
-  const sync = p.syncToMusic && m && beatUsable(m.beat)
-    ? { beats: beatTimes(m.beat, m.durationInSeconds), bars: barTimes(m.beat, m.durationInSeconds) }
-    : null
+  const sync = p.syncToMusic && p.music ? musicBeats(p.music.tracks) : null
   return planVideo(p.highlights ?? {}, p.scenes ?? [], sync, p.cut ?? 'full', ourYearMedia(p.ourYear))
 }
 
@@ -207,27 +206,4 @@ export function ourYearMedia(o: VideoProps['ourYear']): EventMedia[] {
 export function formatDuration(frames: number, fps = FPS): string {
   const s = Math.floor(frames / fps + 1e-6)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
-// ── Música ─────────────────────────────────────────────────────────────────
-
-export const MUSIC_FADE_IN_SECONDS = 2
-export const MUSIC_FADE_OUT_SECONDS = 3
-
-/**
- * Volume da música em cada fotograma: entra com fade in e, se a música for mais
- * comprida do que o vídeo, sai com fade out no fim do vídeo. Se for mais curta,
- * acaba sozinha (a app avisa antes de exportar).
- */
-export function musicVolume(frame: number, opts: { totalFrames: number; musicSeconds: number; volume: number; fps?: number }): number {
-  const fps = opts.fps ?? FPS
-  const fadeIn = Math.min(1, Math.max(0, frame / (MUSIC_FADE_IN_SECONDS * fps)))
-  const longer = opts.musicSeconds * fps > opts.totalFrames
-  const fadeOut = longer ? Math.min(1, Math.max(0, (opts.totalFrames - frame) / (MUSIC_FADE_OUT_SECONDS * fps))) : 1
-  return Math.max(0, Math.min(1, opts.volume)) * fadeIn * fadeOut
-}
-
-/** A música é mais curta do que o vídeo? (com 1 s de tolerância) */
-export function musicTooShort(musicSeconds: number, totalFrames: number, fps = FPS): boolean {
-  return musicSeconds + 1 < totalFrames / fps
 }

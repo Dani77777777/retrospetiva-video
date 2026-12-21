@@ -121,19 +121,20 @@ function registerIpc() {
   })
 
   // ── Música ──────────────────────────────────────────────────────────────
-  ipcMain.handle('music:pick', async (): Promise<MusicFile | null> => {
+  ipcMain.handle('music:pick', async (): Promise<MusicFile[]> => {
     const opts = {
-      title: 'Escolher a música',
-      properties: ['openFile' as const],
+      title: 'Escolher músicas',
+      properties: ['openFile' as const, 'multiSelections' as const],
       filters: [{ name: 'Música (MP3 ou M4A)', extensions: ['mp3', 'm4a'] }],
     }
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
-    const file = r.filePaths[0]
-    if (r.canceled || !file) return null
-    if (!isMusicExtension(file)) throw new Error('Formato não suportado. Usa um ficheiro MP3 ou M4A.')
-    return { url: await serveMusic(file), name: basename(file) }
+    if (r.canceled) return []
+    if (!r.filePaths.every(isMusicExtension)) throw new Error('Formato não suportado. Usa ficheiros MP3 ou M4A.')
+    // O Windows devolve-os pela ordem dos cliques ao contrário: pelo nome é mais previsível (depois ordena-se na app).
+    const files = [...r.filePaths].sort((a, b) => basename(a).localeCompare(basename(b), 'pt', { numeric: true }))
+    return Promise.all(files.map(async (file) => ({ url: await serveMusic(file), name: basename(file) })))
   })
-  ipcMain.handle('music:clear', () => stopServingMusic())
+  ipcMain.handle('music:remove', (_e, url: unknown) => stopServingMusic(str(url)))
 
   // ── Exportação ──────────────────────────────────────────────────────────
   // Só se exporta para o caminho escolhido na janela "Guardar como" (a interface não escolhe caminhos).

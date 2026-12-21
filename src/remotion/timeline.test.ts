@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_HIGHLIGHTS } from '../shared/demo'
 import { SCENES } from '../shared/scenes'
-import { FPS, formatDuration, musicTooShort, musicVolume, planForProps, planVideo, TRANSITION_FRAMES } from './timeline'
+import { FPS, formatDuration, planForProps, planVideo, TRANSITION_FRAMES } from './timeline'
 
 const ALL = SCENES.map((s) => s.id)
 
@@ -46,31 +46,6 @@ describe('formatDuration', () => {
   })
 })
 
-describe('musicVolume', () => {
-  const total = 150 * FPS
-  it('fade in nos primeiros 2 segundos', () => {
-    expect(musicVolume(0, { totalFrames: total, musicSeconds: 200, volume: 0.8 })).toBe(0)
-    expect(musicVolume(FPS, { totalFrames: total, musicSeconds: 200, volume: 0.8 })).toBeCloseTo(0.4)
-    expect(musicVolume(10 * FPS, { totalFrames: total, musicSeconds: 200, volume: 0.8 })).toBeCloseTo(0.8)
-  })
-  it('música mais comprida: fade out até 0 no fim do vídeo', () => {
-    expect(musicVolume(total - 3 * FPS, { totalFrames: total, musicSeconds: 200, volume: 1 })).toBeCloseTo(1)
-    expect(musicVolume(total - 1.5 * FPS, { totalFrames: total, musicSeconds: 200, volume: 1 })).toBeCloseTo(0.5)
-    expect(musicVolume(total, { totalFrames: total, musicSeconds: 200, volume: 1 })).toBe(0)
-  })
-  it('música mais curta: sem fade out (acaba sozinha)', () => {
-    expect(musicVolume(total - FPS, { totalFrames: total, musicSeconds: 100, volume: 1 })).toBe(1)
-  })
-})
-
-describe('musicTooShort', () => {
-  it('avisa só quando a música acaba antes do vídeo', () => {
-    expect(musicTooShort(100, 150 * FPS)).toBe(true)
-    expect(musicTooShort(149.5, 150 * FPS)).toBe(false)
-    expect(musicTooShort(200, 150 * FPS)).toBe(false)
-  })
-})
-
 describe('sincronização com o ritmo', () => {
   // 120 BPM: uma batida a cada 0,5 s, compasso (4 batidas) a cada 2 s, a começar aos 0,3 s.
   const beats = Array.from({ length: 480 }, (_, i) => 0.3 + i * 0.5)
@@ -102,11 +77,12 @@ describe('sincronização com o ritmo', () => {
   })
 
   it('planForProps só sincroniza com o interruptor ligado e ritmo detetado', () => {
-    const music = { src: 'x', durationInSeconds: 240, volume: 1, beat: { bpm: 120, beats, downbeat: 0, confidence: 0.3 } }
+    const track = { src: 'x', durationInSeconds: 240, beat: { bpm: 120, beats, downbeat: 0, confidence: 0.3 } }
+    const music = { tracks: [track], volume: 1 }
     const base = { highlights: DEMO_HIGHLIGHTS, scenes: ALL_IDS, music }
     expect(planForProps({ ...base, syncToMusic: true }).bars.length).toBeGreaterThan(0)
     expect(planForProps({ ...base, syncToMusic: false }).bars.length).toBe(0)
-    expect(planForProps({ ...base, syncToMusic: true, music: { ...music, beat: { ...music.beat, confidence: 0.01 } } }).bars.length).toBe(0)
+    expect(planForProps({ ...base, syncToMusic: true, music: { ...music, tracks: [{ ...track, beat: { ...track.beat, confidence: 0.01 } }] } }).bars.length).toBe(0)
   })
 })
 

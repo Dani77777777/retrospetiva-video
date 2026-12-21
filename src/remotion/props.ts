@@ -1,6 +1,6 @@
 import type { SeasonHighlights } from '../shared/highlights'
 import type { SceneId } from '../shared/scenes'
-import type { BeatInfo } from '../shared/beat'
+import type { MusicProps } from './music'
 
 export const FPS = 30
 export const WIDTH = 1920
@@ -31,8 +31,8 @@ export type VideoProps = {
   hidePhotos: boolean
   /** Cenas ligadas pelo utilizador (as sem dados são ignoradas na mesma). */
   scenes: SceneId[]
-  /** Música escolhida (servida pela app em http://127.0.0.1), ou null para um vídeo sem música. */
-  music?: { src: string; durationInSeconds: number; volume: number; beat?: BeatInfo | null } | null
+  /** Músicas pela ordem em que tocam (servidas pela app em http://127.0.0.1), ou null. */
+  music?: MusicProps | null
   /** Acertar os cortes e as entradas ao ritmo da música (se o ritmo foi detetado). */
   syncToMusic?: boolean
   /** Horizontal (1920×1080) ou vertical (1080×1920). Por omissão horizontal. */

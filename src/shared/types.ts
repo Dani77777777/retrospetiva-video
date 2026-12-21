@@ -95,9 +95,10 @@ export type Api = {
     download(url: string): Promise<{ bytes: Uint8Array; type: string } | null>
   }
   music: {
-    /** Abre a janela para escolher um MP3/M4A e devolve o endereço local para o vídeo. */
-    pick(): Promise<MusicFile | null>
-    clear(): Promise<void>
+    /** Abre a janela para escolher um ou vários MP3/M4A e devolve os endereços locais (vazio = cancelou). */
+    pick(): Promise<MusicFile[]>
+    /** Deixa de servir uma música tirada da lista. */
+    remove(url: string): Promise<void>
   }
   render: {
     /** Pergunta onde guardar. null = cancelou. */

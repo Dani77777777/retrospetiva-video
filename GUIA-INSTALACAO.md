@@ -52,7 +52,7 @@ A sessão fica guardada neste computador. Para trocar de conta, usa **Sair**.
    - **Vertical**: Reels e stories (9:16), as mesmas cenas.
    - **Vertical curto**: estado do WhatsApp, até 60 segundos (só abertura, números, pódio e fecho).
 3. **Cenas:** liga ou desliga cada cena. **Esconder fotos (mostra as iniciais)** troca as fotos de perfil dos membros pelas iniciais.
-4. **Música:** carrega em **Escolher música…** e escolhe um MP3 ou M4A do computador. A música entra e sai suavemente. Com **Sincronizar com o ritmo**, as trocas de cena caem no ritmo da música. Se a música for mais curta do que o vídeo, a app avisa antes de exportar.
+4. **Música:** carrega em **Escolher música…** e escolhe um ou vários MP3 ou M4A do computador. A música entra e sai suavemente. Se uma não chegar para o vídeo todo, carrega em **+ Juntar música**: tocam umas a seguir às outras, e mudas a ordem a arrastar ou com as setas. Com **Sincronizar com o ritmo**, as trocas de cena caem no ritmo da música. Se as músicas não chegarem ao fim do vídeo, a app diz quanto falta e avisa antes de exportar.
 5. **Pré-visualização:** vê o vídeo na app antes de exportar.
 6. **Exportar MP4:** escolhe onde guardar. Demora alguns minutos (mais com fotos). Podes cancelar a qualquer momento.
 

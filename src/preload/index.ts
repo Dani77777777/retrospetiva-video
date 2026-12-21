@@ -21,7 +21,7 @@ const api: Api = {
   },
   music: {
     pick: () => ipcRenderer.invoke('music:pick'),
-    clear: () => ipcRenderer.invoke('music:clear'),
+    remove: (url) => ipcRenderer.invoke('music:remove', url),
   },
   render: {
     chooseOutput: (defaultName) => ipcRenderer.invoke('render:chooseOutput', defaultName),

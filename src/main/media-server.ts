@@ -5,17 +5,18 @@ import { extname, join } from 'node:path'
 import { userDir } from './paths'
 import type { AddressInfo } from 'node:net'
 
-// Servidor local (só 127.0.0.1) que serve a música escolhida, as fotos preparadas e os
+// Servidor local (só 127.0.0.1) que serve as músicas escolhidas, as fotos preparadas e os
 // trechos dos vídeos dos eventos. Serve a pré-visualização
 // (Remotion Player) e a exportação (o Chrome do Remotion e o compositor descarregam a
-// música por http). Só responde ao ficheiro escolhido, num endereço com um código
+// música por http). Só responde aos ficheiros escolhidos, cada um num endereço com um código
 // aleatório; não serve mais nada do computador.
 
 const TYPES: Record<string, string> = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac' }
 
 let server: Server | null = null
 let port = 0
-let current: { token: string; path: string; type: string; ext: string } | null = null
+/** Músicas escolhidas: código do endereço → ficheiro. */
+const music = new Map<string, { path: string; type: string }>()
 /** Código das fotos preparadas para o vídeo (muda a cada arranque da app). */
 const photoToken = randomBytes(16).toString('hex')
 export const videoPhotosDir = () => join(userDir(), 'fotos-video')
@@ -78,10 +79,11 @@ function ensureServer(): Promise<number> {
         return
       }
       const m = /^\/musica\/([a-f0-9]{32})\.[a-z0-9]+$/.exec((req.url ?? '').split('?')[0])
-      if (!current || !m || m[1] !== current.token || (req.method !== 'GET' && req.method !== 'HEAD')) {
+      const track = m && music.get(m[1])
+      if (!track || (req.method !== 'GET' && req.method !== 'HEAD')) {
         res.writeHead(404); res.end(); return
       }
-      sendFile(req, res, current.path, current.type)
+      sendFile(req, res, track.path, track.type)
     })
     s.on('error', reject)
     s.listen(0, '127.0.0.1', () => {
@@ -98,12 +100,15 @@ export async function serveMusic(path: string): Promise<string> {
   const type = TYPES[ext]
   if (!type) throw new Error('Formato não suportado. Usa um ficheiro MP3 ou M4A.')
   const p = await ensureServer()
-  current = { token: randomBytes(16).toString('hex'), path, type, ext }
-  return `http://127.0.0.1:${p}/musica/${current.token}${ext}`
+  const token = randomBytes(16).toString('hex')
+  music.set(token, { path, type })
+  return `http://127.0.0.1:${p}/musica/${token}${ext}`
 }
 
-export function stopServingMusic() {
-  current = null
+/** Deixa de servir uma música (pelo endereço que serveMusic devolveu). */
+export function stopServingMusic(url: string) {
+  const m = /\/musica\/([a-f0-9]{32})\./.exec(url)
+  if (m) music.delete(m[1])
 }
 
 export const isMusicExtension = (path: string) => !!TYPES[extname(path).toLowerCase()]
