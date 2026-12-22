@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_HIGHLIGHTS } from './demo'
-import { familiesToShow, gameChampions, playedGames, records, scenesWithData } from './scenes'
+import { familiesToShow, gameChampions, playedGames, records, scenesWithData, sectionChampions } from './scenes'
 import { avatarUrls } from './highlights'
 
 describe('scenesWithData', () => {
@@ -34,6 +34,14 @@ describe('jogos', () => {
   })
   it('só dá destaque a quem tem 5 ou mais partidas (como o site)', () => {
     expect(gameChampions(DEMO_HIGHLIGHTS).map((g) => g.game_id)).not.toContain('vana-camp')
+  })
+})
+
+describe('classes', () => {
+  it('os Líderes entram quando há algum e não aparecem quando não há', () => {
+    expect(sectionChampions(DEMO_HIGHLIGHTS).map((s) => s.section)).toContain('lideres')
+    const sem = { ...DEMO_HIGHLIGHTS, best_by_section: DEMO_HIGHLIGHTS.best_by_section!.filter((s) => s.section !== 'lideres') }
+    expect(sectionChampions(sem)).toHaveLength(5)
   })
 })
 

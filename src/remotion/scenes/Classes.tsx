@@ -12,12 +12,12 @@ export function Classes({ frames }: { frames: number }) {
   const delays = useBeats().seq(rows.map((_, i) => intro + i * per))
   const { portrait } = useLayout()
   // Em vertical há mais altura: linhas mais altas, com a etiqueta por cima do nome.
-  const rowH = portrait ? (rows.length <= 3 ? 240 : rows.length === 4 ? 220 : 200) : rows.length <= 3 ? 170 : rows.length === 4 ? 140 : 118
+  const rowH = portrait ? (rows.length <= 3 ? 240 : rows.length === 4 ? 220 : rows.length === 5 ? 200 : 192) : rows.length <= 3 ? 170 : rows.length === 4 ? 140 : rows.length === 5 ? 118 : 98
 
   return (
     <Stage seed="classes">
       <SceneTitle kicker="Melhor de cada classe" title="Campeões das classes" />
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: portrait ? 24 : 16, marginTop: 24 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: rows.length > 5 ? (portrait ? 18 : 14) : portrait ? 24 : 16, marginTop: 24 }}>
         {rows.map((e, i) => <Row key={e.section} entry={e} delay={delays[i]} height={rowH} />)}
       </div>
     </Stage>

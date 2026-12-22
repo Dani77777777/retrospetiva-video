@@ -18,6 +18,7 @@ const ines = p(7, 'Inês Gomes Pereira', 'companheiros')
 const duarte = p(8, 'Duarte Silva', 'ticoes')
 const leonor = p(9, 'Leonor Martins Rocha', 'rebentos')
 const vasco = p(10, 'Vasco Oliveira', 'embaixadores')
+const filipa = p(12, 'Filipa Duarte Reis', 'lideres')
 
 const top = [ana, rui, beatriz, tiago, joao, ines, marta, duarte, leonor, vasco].map((x, i) => ({
   ...x, season_xp: 9200 - i * 640, gold: 2100 - i * 150, score: 11300 - i * 790, rank: i + 1,
@@ -32,6 +33,7 @@ export const DEMO_HIGHLIGHTS: SeasonHighlights = {
     { ...ana, section: 'exploradores', score: 11300, season_xp: 9200 },
     { ...tiago, section: 'companheiros', score: 10510, season_xp: 8560 },
     { ...vasco, section: 'embaixadores', score: 4190, season_xp: 3440 },
+    { ...filipa, section: 'lideres', score: 3980, season_xp: 3300 },
   ],
   games: [
     { game_id: 'vantur', label: 'VANTUR', kind: 'solo', plays: 1840, players: 31, top: { ...tiago, count: 212 } },

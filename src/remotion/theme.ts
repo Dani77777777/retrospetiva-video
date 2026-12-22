@@ -28,6 +28,7 @@ export const SECTION_COLORS: Record<string, string> = {
   exploradores: '#eab308',
   companheiros: '#2563eb',
   embaixadores: '#64748b',
+  lideres: '#7c3aed',
 }
 
 /** Pódio: as mesmas cores do site (ouro, prata, bronze). */
