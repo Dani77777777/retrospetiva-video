@@ -10,6 +10,8 @@ Para a coordenação do clube: como instalar a app, gerar o vídeo da retrospeti
 
 Transfere a versão mais recente em **https://github.com/Dani77777777/retrospetiva-video/releases/latest** (em "Assets").
 
+No site do clube, em **Gestão → Ferramentas**, a coordenação também tem um cartão para a instalar e, depois de instalada, para a abrir.
+
 ### Windows
 
 1. Transfere `RetrospetivaVideo-Setup-x.y.z.exe` e abre-o.

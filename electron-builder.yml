@@ -27,6 +27,12 @@ asar: true
 # Só as línguas que interessam (o Electron traz ~50 MB de traduções).
 electronLanguages: [pt-PT, pt-BR, en-US]
 
+# Link retrospetiva-video://, para o site do clube abrir a app. Isto só serve o Mac;
+# no Windows quem o regista é o build/installer.nsh.
+protocols:
+  - name: Retrospetiva em Vídeo
+    schemes: [retrospetiva-video]
+
 win:
   target:
     - target: nsis
