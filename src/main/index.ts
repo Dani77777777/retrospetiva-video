@@ -11,7 +11,9 @@ import { loadLibrary, saveLibrary } from './photos/store'
 import { pickPhotoFiles, pickPhotoFolders, scanPhotos } from './photos/files'
 import { registerAiIpc } from './ai'
 import { registerVideoIpc } from './videos'
+import { receiveLink, registerEntryLinks, takeEntry } from './entry'
 import { currentUpdateStatus, installUpdate, openDownload, startUpdates } from './updates'
+import { entryLinkFromArgs } from '../shared/app-link'
 import type { AppInfo, CustomClubInput, MusicFile } from '../shared/types'
 
 // Testes automáticos: pasta de dados à parte, para não mexer nas sessões verdadeiras.
@@ -32,6 +34,9 @@ const demo = !app.isPackaged || process.argv.includes('--demo')
 registerPhotoScheme()
 
 let win: BrowserWindow | null = null
+
+// O link do site (retrospetiva-video://): no Mac pode chegar antes de a app estar pronta.
+registerEntryLinks(() => win)
 
 function createWindow() {
   win = new BrowserWindow({
@@ -112,6 +117,8 @@ function registerIpc() {
   ipcMain.handle('session:get', (_e, clubId: unknown, key: unknown) => sessionGet(str(clubId), str(key)))
   ipcMain.handle('session:set', (_e, clubId: unknown, key: unknown, value: unknown) => sessionSet(str(clubId), str(key), str(value)))
   ipcMain.handle('session:remove', (_e, clubId: unknown, key: unknown) => sessionRemove(str(clubId), str(key)))
+
+  ipcMain.handle('entry:take', () => takeEntry())
 
   ipcMain.handle('images:download', (_e, url: unknown) => downloadImage(str(url)))
 
@@ -199,7 +206,8 @@ function registerIpc() {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_e, argv) => {
+    receiveLink(entryLinkFromArgs(argv), win)
     if (win) {
       if (win.isMinimized()) win.restore()
       win.focus()

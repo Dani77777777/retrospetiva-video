@@ -37,6 +37,10 @@ No Mac as atualizações não são automáticas: quando há uma versão nova, a 
 
 ## 2. Entrar
 
+**A partir do site do clube** (se o site tiver o cartão da app): em **Gestão → Ferramentas**, carrega em **Abrir a app**. A app pergunta "Entrar como …?" com o teu nome; confirma em **Entrar**. Não precisas de escolher o clube nem de escrever a palavra-passe. Se o nome não for o teu, carrega em **Não sou eu**.
+
+**Diretamente na app:**
+
 1. **Escolhe o clube.** Se o teu clube não estiver na lista, usa **Outro clube…** e preenche:
    - nome do clube e, se quiseres, o site e o logo;
    - **URL do Supabase** e **chave anon (pública)** do projeto do site do clube (no Supabase: Project Settings → API). **Nunca** uses a chave `service_role`.
@@ -169,6 +173,7 @@ Cada foto custa normalmente **uns cêntimos ou menos**, conforme o modelo. Um an
 | Problema | O que fazer |
 |---|---|
 | Não consigo entrar | Confirma o email e a palavra-passe no site do clube. Só a coordenação entra. |
+| "Não consegui entrar com a conta do site" | O pedido do site só serve durante 2 minutos e uma vez. Carrega outra vez em **Abrir a app** no site, ou entra com o email e a palavra-passe. |
 | A época não aparece | A retrospetiva só existe para épocas com dados no ranking do site. |
 | A exportação é lenta | É normal demorar vários minutos, sobretudo com fotos e vídeos. Fecha outros programas. |
 | "A preparar os vídeos…" demora | A app converte só os trechos escolhidos, uma vez. Nos vídeos 4K de telemóvel pode levar uns segundos por trecho; depois fica guardado. |

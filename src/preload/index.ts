@@ -16,6 +16,14 @@ const api: Api = {
     set: (clubId, key, value) => ipcRenderer.invoke('session:set', clubId, key, value),
     remove: (clubId, key) => ipcRenderer.invoke('session:remove', clubId, key),
   },
+  entry: {
+    take: () => ipcRenderer.invoke('entry:take'),
+    onPending: (cb) => {
+      const listener = () => cb()
+      ipcRenderer.on('entry:pending', listener)
+      return () => { ipcRenderer.removeListener('entry:pending', listener) }
+    },
+  },
   images: {
     download: (url) => ipcRenderer.invoke('images:download', url),
   },

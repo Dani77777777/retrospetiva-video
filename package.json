@@ -16,6 +16,7 @@
     "test:ai": "node scripts/test-ai.mjs",
     "bundle:remotion": "node scripts/bundle-remotion.mjs",
     "render:test": "node scripts/test-render.mjs",
+    "smoke:entry": "electron-vite build && node scripts/smoke-entry.mjs",
     "smoke": "electron-vite build && node scripts/smoke-ui.mjs",
     "stills": "node scripts/bundle-remotion.mjs && node scripts/stills.mjs --provisional",
     "binaries:win": "node scripts/fetch-binaries.mjs win32-x64",

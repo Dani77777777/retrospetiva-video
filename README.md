@@ -73,6 +73,7 @@ npm run lint         # oxlint (regra dos hooks do React)
 Outros comandos:
 
 - `npm run smoke`: teste da interface com o Playwright.
+- `npm run smoke:entry`: entrar com a conta do site pelo link `retrospetiva-video://`, com o site e o Supabase simulados.
 - `npm run test:ai`: testa a IA contra um **servidor falso** que imita as APIs do Ollama, da Anthropic, da Gemini e da OpenAI (`scripts/mock-ai.mjs`). Não instala nada e não usa chaves verdadeiras.
 - `node scripts/smoke-ai.mjs "<pasta com fotos>"`: a IA de ponta a ponta na app, com o mesmo servidor falso.
 - `node scripts/smoke-ouryear.mjs "<pasta com fotos>"`: importar, analisar e exportar um MP4 com fotos.

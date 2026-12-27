@@ -1,5 +1,7 @@
 // Tipos partilhados entre o processo principal, o preload e a interface.
 
+import type { EntryAccount } from './app-link'
+
 /** Um clube tal como está no clubs.json (editado à mão). */
 export type ClubFileEntry = {
   nome: string
@@ -47,6 +49,11 @@ export type AppInfo = {
   demo: boolean
 }
 
+/** Resultado de um link de entrada vindo do site do clube. */
+export type EntryResult =
+  | { ok: true; clubId: string; account: EntryAccount }
+  | { ok: false; clubId: string | null; message: string }
+
 export type RenderProgress = {
   stage: 'preparar' | 'fotogramas' | 'codificar' | 'juntar'
   /** 0 a 1 */
@@ -89,6 +96,12 @@ export type Api = {
     get(clubId: string, key: string): Promise<string | null>
     set(clubId: string, key: string, value: string): Promise<void>
     remove(clubId: string, key: string): Promise<void>
+  }
+  /** Entrar com a conta do site, pelo link retrospetiva-video://. */
+  entry: {
+    /** A conta do link que está à espera; null se não houver nenhum. */
+    take(): Promise<EntryResult | null>
+    onPending(cb: () => void): () => void
   }
   /** Descarrega uma imagem (foto de perfil); a interface descodifica-a e reduz-a. */
   images: {

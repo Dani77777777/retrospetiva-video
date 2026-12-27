@@ -5,12 +5,13 @@ import { errorMessage, isNetworkError, OFFLINE_MSG } from '../errors'
 
 type Props = {
   clubs: Club[]
+  notice?: string
   onPick: (club: Club) => void
   onChanged: () => Promise<unknown>
   version?: string
 }
 
-export function ClubScreen({ clubs, onPick, onChanged, version }: Props) {
+export function ClubScreen({ clubs, notice, onPick, onChanged, version }: Props) {
   const [adding, setAdding] = useState(clubs.length === 0)
 
   return (
@@ -20,6 +21,8 @@ export function ClubScreen({ clubs, onPick, onChanged, version }: Props) {
         <h1 className="display">Escolhe o clube</h1>
         <p className="muted">O vídeo usa os dados, o nome e o logo do clube que escolheres.</p>
       </header>
+
+      {notice && <p className="alert error">{notice}</p>}
 
       <div className="club-grid">
         {clubs.map((c) => (
