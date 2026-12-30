@@ -111,6 +111,9 @@ export function stopServingMusic(url: string) {
   if (m) music.delete(m[1])
 }
 
+/** O ficheiro de uma música que está a ser servida (pelo endereço). */
+export const musicPath = (url: string) => music.get(/\/musica\/([a-f0-9]{32})\./.exec(url)?.[1] ?? '')?.path ?? null
+
 export const isMusicExtension = (path: string) => !!TYPES[extname(path).toLowerCase()]
 
 const photoFile = (id: string, mtimeMs: number) => `${id.replace(/[^a-f0-9]/g, '')}-${Math.trunc(mtimeMs)}.jpg`

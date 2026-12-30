@@ -9,10 +9,18 @@ App de computador (Windows e Mac) que gera o **vídeo animado da retrospetiva da
 
 - Lê a retrospetiva da época (RPC `ranking_season_retrospective`) do site do clube. Só entra quem é da **coordenação** (`get_my_real_role() = 'coordenador'`). Épocas fechadas e a época aberta (esta com a marca **PROVISÓRIA**).
 - Três versões: **horizontal** 1920×1080 (TV/projetor, 2–3 min, ou 3–5 min com fotos), **vertical** 1080×1920 (Reels/stories) e **vertical curto** (45–58 s, para o estado do WhatsApp). MP4 H.264 + AAC, 30 fps.
-- Cenas com interruptores: Abertura, O clube em números, **O nosso ano** (fotos e vídeos dos eventos), Jogos, Recordes, Melhor de cada classe, Famílias, Pódio e Fecho.
-- Uma ou várias músicas do computador (MP3/M4A), pela ordem que quiseres e misturadas nas passagens, com entrada e saída suaves e, se quiseres, os cortes das cenas **acertados ao ritmo** da música.
+- Cenas com interruptores: Abertura, O clube em números, **O nosso ano** (fotos e vídeos dos eventos), Jogos, Recordes, Melhor de cada classe, Famílias, Pódio, **Direção do clube** e Fecho.
+- Uma ou várias músicas do computador (MP3/M4A), pela ordem que quiseres e misturadas nas passagens, com entrada e saída suaves e, se quiseres, os cortes das cenas **acertados ao ritmo** da música. A lista fica lembrada neste computador, por clube (só o caminho dos ficheiros, a ordem e o ritmo).
 - Pré-visualização na app e exportação com progresso e cancelar.
 - Atualizações: automáticas no Windows; aviso de versão nova no Mac.
+
+### "Direção do clube"
+
+Cada pessoa da direção do ano com a foto de perfil e a função, e depois uma foto de grupo com os nomes:
+
+- **Do site:** os mandatos do ano (`club_mandates`: Diretor, Vice-Diretor…) e os coordenadores que ainda não têm nenhum mandato registado. Se o clube não tiver essa tabela ou não houver mandatos nesse ano, os coordenadores (`profiles.role`). O admin pode tirar pessoas.
+- **Do computador:** uma foto de grupo, mostrada inteira. Guarda-se só o caminho, por clube e por ano; nunca é enviada para o site.
+- A cena aparece com uma das duas coisas ou com as duas; não entra no vertical curto. Teste: `node scripts/smoke-board.mjs`.
 
 ### "O nosso ano": fotos e vídeos dos eventos
 
@@ -77,6 +85,7 @@ Outros comandos:
 - `npm run test:ai`: testa a IA contra um **servidor falso** que imita as APIs do Ollama, da Anthropic, da Gemini e da OpenAI (`scripts/mock-ai.mjs`). Não instala nada e não usa chaves verdadeiras.
 - `node scripts/smoke-ai.mjs "<pasta com fotos>"`: a IA de ponta a ponta na app, com o mesmo servidor falso.
 - `node scripts/smoke-ouryear.mjs "<pasta com fotos>"`: importar, analisar e exportar um MP4 com fotos.
+- `node scripts/smoke-music-memory.mjs`: as músicas continuam lá, pela mesma ordem, ao reabrir a app.
 - `node scripts/smoke-music.mjs`: várias músicas (juntar, ordenar, tirar) com músicas geradas, e confirma a ordem no som exportado.
 - `node scripts/smoke-videos.mjs "<pasta com fotos e vídeos>" [- música]`: o mesmo com vídeos (marca tudo no acampamento dos dados de exemplo, abre o editor do trecho, liga o som e exporta só a abertura e "O nosso ano").
 - `npm run stills`: fotogramas de verificação em `exports/stills/` (`--portrait`, `--short`, `--fotos "<pasta>"`).

@@ -74,11 +74,11 @@ try {
   const after = await page.locator('.duration').innerText()
   console.log(`Duração: ${before} → sem Recordes: ${after}`)
   if (before === after) throw new Error('A duração não mudou ao desligar uma cena')
-  await page.locator('.check').click()
+  await page.locator('.check', { hasText: 'Esconder fotos' }).click()
   await page.waitForTimeout(500)
   await page.screenshot({ path: join(shots, '6-cenas.png') })
   await recordes.click()
-  await page.locator('.check').click()
+  await page.locator('.check', { hasText: 'Esconder fotos' }).click()
 
   // Versões: vertical (mesma duração) e vertical curto (até 60 s).
   await page.locator('.version', { hasText: 'Vertical curto' }).click()

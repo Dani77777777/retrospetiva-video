@@ -10,8 +10,12 @@ import { formatDuration, MIN_SECONDS, planForProps } from '../../../remotion/tim
 import { defaultSeason, loadPhotos, loadRetro, loadSeasons, type Season } from '../data'
 import { errorMessage } from '../errors'
 import type { Source } from '../App'
-import { MusicPanel, type Music } from './MusicPanel'
+import { MusicPanel } from './MusicPanel'
+import { useMusic } from '../music'
 import { ExportPanel } from './ExportPanel'
+import { BoardPanel } from './BoardPanel'
+import { boardMedia } from '../../../shared/board'
+import { useBoard } from '../photos/useBoard'
 import { PhotosScreen } from '../photos/PhotosScreen'
 import { usePhotos } from '../photos/usePhotos'
 import { useVideoPhotos } from '../photos/useVideoPhotos'
@@ -58,7 +62,7 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [prefs, setPrefs] = useState<Prefs>(readPrefs)
-  const [music, setMusic] = useState<Music[]>([])
+  const { music, change: setMusic, loading: musicLoading, missing: missingMusic, error: musicError } = useMusic(club.id)
   const [exporting, setExporting] = useState(false)
   const [tab, setTab] = useState<'video' | 'fotos'>('video')
 
@@ -148,7 +152,10 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
   }, [chosenByEvent, prepared.ready, clips.ready, club.timeZone])
   const photosPerEvent = useMemo(() => (ourYear?.events ?? []).map((e) => e.photos.length), [ourYear])
 
-  const withData = useMemo(() => (data ? scenesWithData(data.retro.highlights, photosPerEvent) : []), [data, photosPerEvent])
+  // Direção do clube: as pessoas do site e a foto de grupo do computador.
+  const board = useBoard(source, data?.retro.year ?? null, photos)
+
+  const withData = useMemo(() => (data ? scenesWithData(data.retro.highlights, photosPerEvent, boardMedia(board.board)) : []), [data, photosPerEvent, board.board])
   const enabled = useMemo(() => SCENES.map((s) => s.id).filter((id) => id === 'abertura' || !prefs.off.includes(id)), [prefs.off])
 
   const videoProps: VideoProps | null = useMemo(() => {
@@ -158,7 +165,7 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
       year: data.retro.year,
       provisional: !data.retro.closed,
       highlights: data.retro.highlights,
-      photos: data.photos,
+      photos: { ...data.photos, ...board.avatars },
       hidePhotos: prefs.hidePhotos,
       scenes: enabled,
       music: music.length ? { tracks: music.map((m) => ({ src: m.url, durationInSeconds: m.durationInSeconds, beat: m.beat })), volume: prefs.volume } : null,
@@ -166,8 +173,9 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
       format: prefs.version === 'landscape' ? 'landscape' : 'portrait',
       cut: prefs.version === 'short' ? 'short' : 'full',
       ourYear,
+      board: board.board,
     }
-  }, [data, club, enabled, prefs.hidePhotos, prefs.volume, prefs.sync, prefs.version, music, ourYear])
+  }, [data, club, enabled, prefs.hidePhotos, prefs.volume, prefs.sync, prefs.version, music, ourYear, board.board, board.avatars])
   // O mesmo plano que o vídeo usa (com os cortes no compasso, se a música estiver sincronizada).
   const plan = useMemo(() => (videoProps ? planForProps(videoProps) : null), [videoProps])
 
@@ -270,11 +278,15 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
                 {source.kind === 'demo' ? 'Dados inventados, sem fotos.' : `${photoCount} ${photoCount === 1 ? 'foto descarregada' : 'fotos descarregadas'}.`}
               </p>
             </section>
+            <BoardPanel board={board} disabled={exporting} />
             <MusicPanel
               music={music}
               volume={prefs.volume}
               totalFrames={plan.totalFrames}
               disabled={exporting}
+              loading={musicLoading}
+              missingFiles={missingMusic}
+              savedError={musicError}
               onChange={setMusic}
               onVolume={(v) => setPrefs((p) => ({ ...p, volume: v }))}
               sync={prefs.sync}
@@ -346,7 +358,7 @@ export function MainScreen({ club, source, onChangeClub, onSignOut }: Props) {
                 <p className="alert warn small">{prepared.errors.length} {prepared.errors.length === 1 ? 'foto não abriu e fica' : 'fotos não abriram e ficam'} fora do vídeo: {prepared.errors.slice(0, 3).join(' · ')}</p>
               )}
               <div className="export-area">
-                <ExportPanel videoProps={videoProps} totalFrames={plan.totalFrames} fileName={fileName} onBusy={setExporting} blocked={prepared.progress ? 'A preparar as fotos…' : clips.progress ? 'A preparar os vídeos…' : null} />
+                <ExportPanel videoProps={videoProps} totalFrames={plan.totalFrames} fileName={fileName} onBusy={setExporting} blocked={prepared.progress ? 'A preparar as fotos…' : clips.progress ? 'A preparar os vídeos…' : board.loading || board.preparing ? 'A preparar a direção…' : musicLoading ? 'A abrir as músicas…' : null} />
               </div>
             </section>
           </div>

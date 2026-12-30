@@ -1,3 +1,4 @@
+import type { Board } from '../shared/board'
 import type { SeasonHighlights } from '../shared/highlights'
 import type { SceneId } from '../shared/scenes'
 import type { MusicProps } from './music'
@@ -41,6 +42,8 @@ export type VideoProps = {
   cut?: 'full' | 'short'
   /** Cena "O nosso ano": eventos da época pela ordem do calendário, com as fotos escolhidas. */
   ourYear?: OurYear | null
+  /** Cena "Direção do clube": as pessoas (do site) e a foto de grupo (do computador). */
+  board?: Board | null
 }
 
 export type OurYearPhoto = {

@@ -2,9 +2,10 @@
 // Lógica pura (testada em scenes.test.ts). Uma cena sem dados nunca aparece,
 // mesmo que o interruptor esteja ligado.
 
+import type { BoardMedia } from './board'
 import { MIN_GAME_AWARD_PLAYS, SECTION_LABELS, type SeasonHighlights } from './highlights'
 
-export type SceneId = 'abertura' | 'numeros' | 'nossoano' | 'jogos' | 'recordes' | 'classes' | 'familias' | 'podio' | 'fecho'
+export type SceneId = 'abertura' | 'numeros' | 'nossoano' | 'jogos' | 'recordes' | 'classes' | 'familias' | 'podio' | 'direcao' | 'fecho'
 
 export const SCENES: { id: SceneId; label: string; hint: string }[] = [
   { id: 'abertura', label: 'Abertura', hint: 'Logo do clube e "Retrospetiva {ano}"' },
@@ -15,6 +16,7 @@ export const SCENES: { id: SceneId; label: string; hint: string }[] = [
   { id: 'classes', label: 'Melhor de cada classe', hint: 'O melhor de cada classe, com a cor da classe' },
   { id: 'familias', label: 'Famílias', hint: 'A família vencedora e as seguintes' },
   { id: 'podio', label: 'Pódio', hint: '3.º, 2.º, suspense… e o 1.º lugar' },
+  { id: 'direcao', label: 'Direção do clube', hint: 'A direção do ano: as fotos do site e a foto de grupo' },
   { id: 'fecho', label: 'Fecho', hint: 'Agradecimento, "Até à época {ano+1}" e o site do clube' },
 ]
 
@@ -83,8 +85,8 @@ export const mediaOf = (m: EventMedia) => (typeof m === 'number' ? { photos: m, 
 export const mediaCount = (m: EventMedia) => { const x = mediaOf(m); return x.photos + x.videos.length }
 
 /** Cenas que têm dados para esta época (antes de aplicar os interruptores). */
-/** `photosPerEvent`: o que foi escolhido em cada evento da cena "O nosso ano". */
-export function scenesWithData(h: SeasonHighlights, photosPerEvent: EventMedia[] = []): SceneId[] {
+/** `photosPerEvent`: o que foi escolhido em cada evento da cena "O nosso ano"; `board`: a direção do clube. */
+export function scenesWithData(h: SeasonHighlights, photosPerEvent: EventMedia[] = [], board: BoardMedia | null = null): SceneId[] {
   const has: Record<SceneId, boolean> = {
     abertura: true,
     numeros: clubStats(h).length > 0,
@@ -94,6 +96,7 @@ export function scenesWithData(h: SeasonHighlights, photosPerEvent: EventMedia[]
     classes: sectionChampions(h).length > 0,
     familias: familiesToShow(h).length > 0,
     podio: podium(h).length > 0,
+    direcao: !!board && (board.people > 0 || board.photo),
     fecho: true,
   }
   return SCENES.map((s) => s.id).filter((id) => has[id])

@@ -2,21 +2,8 @@ import { useRef, useState } from 'react'
 import { formatDuration, FPS } from '../../../remotion/timeline'
 import { MUSIC_CROSSFADE_SECONDS, MUSIC_FADE_OUT_SECONDS, musicMissing, musicSeconds, placeTracks } from '../../../remotion/music'
 import { errorMessage } from '../errors'
-import { beatUsable, type BeatInfo } from '../../../shared/beat'
-import { analyzeMusic } from '../beat-analysis'
-
-export type Music = { url: string; name: string; durationInSeconds: number; beat: BeatInfo | null }
-
-/** Duração de um ficheiro de áudio (lê só o início do ficheiro). */
-function readDuration(url: string): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const a = new Audio()
-    a.preload = 'metadata'
-    a.onloadedmetadata = () => (Number.isFinite(a.duration) && a.duration > 0 ? resolve(a.duration) : reject(new Error('duração')))
-    a.onerror = () => reject(new Error('Não consegui ler esta música. Experimenta outro ficheiro MP3 ou M4A.'))
-    a.src = url
-  })
-}
+import { beatUsable } from '../../../shared/beat'
+import { readMusic, type Music } from '../music'
 
 const secs = (s: number) => formatDuration(Math.round(s * FPS))
 
@@ -25,6 +12,12 @@ type Props = {
   volume: number
   totalFrames: number
   disabled?: boolean
+  /** A abrir as músicas da última vez. */
+  loading: boolean
+  /** Músicas da última vez que já não estão onde estavam. */
+  missingFiles: string[]
+  /** Erro a abrir ou a guardar a lista. */
+  savedError: string | null
   onChange: (update: (list: Music[]) => Music[]) => void
   onVolume: (v: number) => void
   sync: boolean
@@ -32,12 +25,12 @@ type Props = {
 }
 
 /** As músicas do vídeo: escolher uma ou várias, pôr por ordem (arrastar ou setas) e tirar. */
-export function MusicPanel({ music, volume, totalFrames, disabled, onChange, onVolume, sync, onSync }: Props) {
+export function MusicPanel({ music, volume, totalFrames, disabled, loading, missingFiles, savedError, onChange, onVolume, sync, onSync }: Props) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const dragged = useRef<number | null>(null)
-  const locked = !!disabled || !!busy
+  const locked = !!disabled || !!busy || loading
 
   const add = async () => {
     setError(null)
@@ -48,10 +41,8 @@ export function MusicPanel({ music, volume, totalFrames, disabled, onChange, onV
       for (const [i, f] of files.entries()) {
         setBusy(files.length > 1 ? `A ouvir o ritmo… ${i + 1} de ${files.length}` : 'A ouvir o ritmo…')
         try {
-          const duration = await readDuration(f.url)
-          // Se a análise falhar, a música serve na mesma (sem sincronização).
-          const { beat, seconds } = await analyzeMusic(f.url).catch(() => ({ beat: null, seconds: duration }))
-          onChange((list) => [...list, { ...f, durationInSeconds: seconds, beat }])
+          const m = await readMusic(f)
+          onChange((list) => [...list, m])
         } catch {
           failed.push(f.name)
           void window.api.music.remove(f.url)
@@ -134,7 +125,7 @@ export function MusicPanel({ music, volume, totalFrames, disabled, onChange, onV
         </>
       )}
       <button type="button" className={`btn ${missing > 0 ? 'primary' : 'secondary'} small music-add`} onClick={() => void add()} disabled={locked}>
-        {busy ?? (music.length ? '+ Juntar música' : 'Escolher música…')}
+        {busy ?? (loading ? 'A abrir as músicas…' : music.length ? '+ Juntar música' : 'Escolher música…')}
       </button>
       {music.length > 0 && (
         <>
@@ -145,7 +136,12 @@ export function MusicPanel({ music, volume, totalFrames, disabled, onChange, onV
           </label>
         </>
       )}
-      {error && <p className="alert error">{error}</p>}
+      {missingFiles.length > 0 && (
+        <p className="alert warn small">
+          Não encontrei {missingFiles.join(', ')}: {missingFiles.length === 1 ? 'o ficheiro mudou de sítio ou foi apagado. Junta-o' : 'os ficheiros mudaram de sítio ou foram apagados. Junta-os'} outra vez.
+        </p>
+      )}
+      {(error ?? savedError) && <p className="alert error">{error ?? savedError}</p>}
     </section>
   )
 }

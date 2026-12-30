@@ -1,6 +1,7 @@
 // Tipos partilhados entre o processo principal, o preload e a interface.
 
 import type { EntryAccount } from './app-link'
+import type { BeatInfo } from './beat'
 
 /** Um clube tal como está no clubs.json (editado à mão). */
 export type ClubFileEntry = {
@@ -64,6 +65,10 @@ export type RenderProgress = {
 }
 
 export type MusicFile = { url: string; name: string }
+/** Uma música da lista, para guardar (o caminho fica no processo principal). */
+export type MusicToSave = { url: string; durationInSeconds: number; beat: BeatInfo | null }
+/** As músicas da última vez; `changed` = o ficheiro mudou e é preciso analisá-lo outra vez. */
+export type SavedMusic = { tracks: (MusicToSave & { name: string; changed: boolean })[]; missing: string[] }
 
 export type { PhotoEntry, PhotoLibrary } from './photos/types'
 import type { PhotoEntry, PhotoLibrary, VideoAnalysis } from './photos/types'
@@ -110,6 +115,9 @@ export type Api = {
   music: {
     /** Abre a janela para escolher um ou vários MP3/M4A e devolve os endereços locais (vazio = cancelou). */
     pick(): Promise<MusicFile[]>
+    /** As músicas deste clube, da última vez. */
+    load(clubId: string): Promise<SavedMusic>
+    save(clubId: string, tracks: MusicToSave[]): Promise<void>
     /** Deixa de servir uma música tirada da lista. */
     remove(url: string): Promise<void>
   }
@@ -135,6 +143,8 @@ export type Api = {
     /** Janela para escolher ficheiros / pastas; devolve os caminhos das fotos. */
     pickFiles(): Promise<string[]>
     pickFolders(): Promise<string[]>
+    /** Uma só foto (a foto de grupo da direção); null = cancelou. */
+    pickOne(): Promise<string | null>
     /** Lê tamanho, data e EXIF das fotos (e, nos vídeos, a duração, o tamanho e a data de gravação). */
     scan(paths: string[], timeZone?: string): Promise<PhotoEntry[]>
     onScanProgress(cb: (done: number, total: number) => void): () => void

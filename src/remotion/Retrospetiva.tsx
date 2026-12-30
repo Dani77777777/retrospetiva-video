@@ -17,6 +17,7 @@ import { Recordes } from './scenes/Recordes'
 import { Classes } from './scenes/Classes'
 import { Familias } from './scenes/Familias'
 import { Podio } from './scenes/Podio'
+import { Direcao } from './scenes/Direcao'
 import { Fecho } from './scenes/Fecho'
 
 const SCENE_COMPONENTS: Record<SceneId, ComponentType<{ frames: number }>> = {
@@ -28,6 +29,7 @@ const SCENE_COMPONENTS: Record<SceneId, ComponentType<{ frames: number }>> = {
   classes: Classes,
   familias: Familias,
   podio: Podio,
+  direcao: Direcao,
   fecho: Fecho,
 }
 

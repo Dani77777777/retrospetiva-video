@@ -6,6 +6,7 @@
 // ficar entre 2 e 3 minutos. Com muito poucos dados não se estica mais de 1,6×:
 // o vídeo fica mais curto do que 2 minutos em vez de ficar parado.
 
+import { boardMedia, type BoardMedia } from '../shared/board'
 import type { SeasonHighlights } from '../shared/highlights'
 import { localGap } from '../shared/beat'
 import { musicBeats } from './music'
@@ -36,7 +37,7 @@ export const CUTS: Record<CutLimits, { min: number; max: number; stretch: [numbe
 export const SHORT_SCENES: SceneId[] = ['abertura', 'numeros', 'podio', 'fecho']
 
 /** Limites do que cabe no ecrã. */
-export const LIMITS = { stats: 6, shortStats: 4, champions: 6, otherFamilies: 3 }
+export const LIMITS = { stats: 6, shortStats: 4, champions: 6, otherFamilies: 3, board: 8 }
 
 export type ScenePlan = { id: SceneId; frames: number; /** fotograma do vídeo onde a cena começa */ start: number }
 export type VideoPlan = {
@@ -66,8 +67,13 @@ const MIN_SCENE_FRAMES = TRANSITION_FRAMES * 2 + 60
  */
 export const OUR_YEAR = { introSeconds: 3, eventCardSeconds: 2.8, photoSeconds: 3.2 }
 
+/** Cena "Direção do clube": as pessoas uma a uma e a foto de grupo (segundos de cada parte). */
+export function boardSeconds(b: BoardMedia | null) {
+  return { people: b?.people ? 4 + 1.6 * Math.min(b.people, LIMITS.board) : 0, photo: b?.photo ? 6.5 : 0 }
+}
+
 /** Duração base de cada cena, em segundos. */
-export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full', photosPerEvent: EventMedia[] = []): number {
+export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full', photosPerEvent: EventMedia[] = [], board: BoardMedia | null = null): number {
   if (cut === 'short') {
     switch (id) {
       case 'abertura': return 7
@@ -94,6 +100,7 @@ export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full',
       const n = podium(h).length
       return n >= 3 ? 26 : n === 2 ? 20 : 15
     }
+    case 'direcao': { const s = boardSeconds(board); return s.people + s.photo }
     case 'fecho': return 10
     case 'nossoano': {
       const evs = photosPerEvent.map(mediaOf).filter((m) => m.photos + m.videos.length > 0)
@@ -104,14 +111,14 @@ export function baseSeconds(id: SceneId, h: SeasonHighlights, cut: Cut = 'full',
   }
 }
 
-export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null, cut: Cut = 'full', photosPerEvent: EventMedia[] = []): VideoPlan {
-  const withData = new Set(scenesWithData(h, photosPerEvent))
+export function planVideo(h: SeasonHighlights, enabled: SceneId[], sync: BeatSync | null = null, cut: Cut = 'full', photosPerEvent: EventMedia[] = [], board: BoardMedia | null = null): VideoPlan {
+  const withData = new Set(scenesWithData(h, photosPerEvent, board))
   // A abertura é sempre a primeira cena (marca o clube), mesmo que o interruptor esteja desligado.
   // Na versão curta as cenas são fixas (as que têm dados).
   const ids = SCENES.map((s) => s.id).filter((id) => withData.has(id) && (cut === 'short' ? SHORT_SCENES.includes(id) : id === 'abertura' || enabled.includes(id)))
   const lim = CUTS[cut === 'short' ? 'short' : ids.includes('nossoano') ? 'fullWithPhotos' : 'full']
 
-  const base = ids.map((id) => baseSeconds(id, h, cut, photosPerEvent))
+  const base = ids.map((id) => baseSeconds(id, h, cut, photosPerEvent, board))
   const transitions = Math.max(0, ids.length - 1) * (TRANSITION_FRAMES / FPS)
   const total = base.reduce((a, b) => a + b, 0) - transitions
   const target = Math.min(lim.max, Math.max(lim.min, total))
@@ -189,9 +196,9 @@ export function snapToBars(frames: number[], bars: number[], lim: { min: number;
 }
 
 /** O plano do vídeo a partir dos props (com o ritmo da música, se estiver ligado e for detetado). */
-export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'music' | 'syncToMusic' | 'cut' | 'ourYear'>): VideoPlan {
+export function planForProps(p: Pick<VideoProps, 'highlights' | 'scenes' | 'music' | 'syncToMusic' | 'cut' | 'ourYear' | 'board'>): VideoPlan {
   const sync = p.syncToMusic && p.music ? musicBeats(p.music.tracks) : null
-  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync, p.cut ?? 'full', ourYearMedia(p.ourYear))
+  return planVideo(p.highlights ?? {}, p.scenes ?? [], sync, p.cut ?? 'full', ourYearMedia(p.ourYear), boardMedia(p.board))
 }
 
 /** O que cada evento da cena "O nosso ano" leva (fotos e duração dos trechos de vídeo). */

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { boardOfYear, type BoardPerson, type BoardProfile, type Mandate } from '../../shared/board'
 import { avatarUrls, type Retro } from '../../shared/highlights'
 import { errorMessage, isNetworkError, OFFLINE_MSG } from './errors'
 import { photosToDataUrls } from './photos'
@@ -51,6 +52,39 @@ export async function loadPhotos(r: Retro): Promise<Record<string, string>> {
   const urls = avatarUrls(r.highlights)
   if (urls.length === 0) return {}
   return photosToDataUrls(urls)
+}
+
+/**
+ * Direção do clube no ano: os mandatos registados no site (club_mandates: Diretor,
+ * Vice-Diretor…, no feminino para as mulheres) com a foto de perfil de cada um. Os clubes sem essa tabela, ou sem mandatos
+ * registados, ficam com os coordenadores.
+ */
+export async function loadBoard(sb: SupabaseClient, year: number): Promise<BoardPerson[]> {
+  const cols = 'id, full_name, avatar_url'
+  const [m, c] = await Promise.all([
+    sb.from('club_mandates').select('id, profile_id, person_name, title, starts_on, ends_on'),
+    sb.from('profiles').select(cols).eq('role', 'coordenador'),
+  ])
+  if (c.error) throw new Error(friendly(c.error, 'profiles'))
+  if (m.error && isNetworkError(errorMessage(m.error))) throw new Error(OFFLINE_MSG)
+  const mandates = m.error ? [] : ((m.data as Mandate[]) ?? [])
+  const coordinators = (c.data as BoardProfile[]) ?? []
+  // Quem teve um mandato mas já não é coordenador.
+  const known = new Set(coordinators.map((p) => p.id))
+  const others = [...new Set(mandates.map((x) => x.profile_id).filter((id): id is string => !!id && !known.has(id)))]
+  let profiles: BoardProfile[] = []
+  if (others.length) {
+    const r = await sb.from('profiles').select(cols).in('id', others)
+    if (r.error) throw new Error(friendly(r.error, 'profiles'))
+    profiles = (r.data as BoardProfile[]) ?? []
+  }
+  // O sexo vai à parte: um clube cujo site ainda não tenha essa coluna fica com a função tal como está.
+  const people = [...coordinators, ...profiles]
+  const g = await sb.from('profiles').select('id, gender').in('id', people.map((p) => p.id))
+  if (g.error && isNetworkError(errorMessage(g.error))) throw new Error(OFFLINE_MSG)
+  const gender = new Map(((g.data as { id: string; gender: string | null }[] | null) ?? []).map((x) => [x.id, x.gender]))
+  const withGender = (p: BoardProfile): BoardProfile => ({ ...p, gender: gender.get(p.id) ?? null })
+  return boardOfYear(mandates, coordinators.map(withGender), profiles.map(withGender), year)
 }
 
 /**

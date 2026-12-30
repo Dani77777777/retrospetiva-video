@@ -14,6 +14,9 @@ export function emptyLibrary(clubId: string, year: number): PhotoLibrary {
   return { version: 1, clubId, year, photos: [], selection: {}, settings: { ...DEFAULT_PHOTO_SETTINGS } }
 }
 
+/** As fotos dos eventos e a foto de grupo da direção. */
+const withBoard = (lib: PhotoLibrary) => (lib.board?.photo ? [...lib.photos, lib.board.photo] : lib.photos)
+
 /** Lê as marcações e diz quais fotos já não estão no sítio ("em falta"). */
 export function loadLibrary(clubId: string, year: number): { library: PhotoLibrary; missing: string[] } {
   let library = emptyLibrary(clubId, year)
@@ -25,8 +28,9 @@ export function loadLibrary(clubId: string, year: number): { library: PhotoLibra
   } catch {
     // ainda não há marcações para esta época
   }
-  const missing = library.photos.filter((p) => !existsSync(p.path)).map((p) => p.id)
-  allowPhotos(library.photos)
+  const all = withBoard(library)
+  const missing = all.filter((p) => !existsSync(p.path)).map((p) => p.id)
+  allowPhotos(all)
   return { library, missing }
 }
 
@@ -39,5 +43,5 @@ export function saveLibrary(lib: PhotoLibrary) {
   const tmp = `${file}.tmp`
   writeFileSync(tmp, JSON.stringify(lib), { mode: 0o600 })
   renameSync(tmp, file)
-  allowPhotos(lib.photos)
+  allowPhotos(withBoard(lib))
 }

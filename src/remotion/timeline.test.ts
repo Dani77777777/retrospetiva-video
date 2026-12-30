@@ -8,7 +8,7 @@ const ALL = SCENES.map((s) => s.id)
 describe('planVideo', () => {
   it('com todos os dados fica entre 2 e 3 minutos', () => {
     const p = planVideo(DEMO_HIGHLIGHTS, ALL)
-    expect(p.scenes.map((s) => s.id)).toEqual(ALL.filter((id) => id !== 'nossoano')) // sem fotos, sem a cena das fotos
+    expect(p.scenes.map((s) => s.id)).toEqual(ALL.filter((id) => id !== 'nossoano' && id !== 'direcao')) // sem fotos nem direção, sem essas cenas
     expect(p.totalFrames).toBeGreaterThanOrEqual(120 * FPS)
     expect(p.totalFrames).toBeLessThanOrEqual(180 * FPS)
     expect(p.short).toBe(false)
@@ -136,6 +136,23 @@ describe('cena "O nosso ano" (fotos dos eventos)', () => {
   })
   it('a versão curta nunca leva a cena das fotos', () => {
     expect(planVideo(DEMO_HIGHLIGHTS, ALL_IDS, null, 'short', [4, 4]).scenes.map((s) => s.id)).not.toContain('nossoano')
+  })
+})
+
+describe('cena "Direção do clube"', () => {
+  const ids = (cut: 'full' | 'short', board: { people: number; photo: boolean } | null, on = ALL) =>
+    planVideo(DEMO_HIGHLIGHTS, on, null, cut, [], board).scenes.map((s) => s.id)
+  it('entra entre o pódio e o fecho, com as pessoas ou só com a foto de grupo', () => {
+    expect(ids('full', { people: 3, photo: true }).slice(-3)).toEqual(['podio', 'direcao', 'fecho'])
+    expect(ids('full', { people: 0, photo: true })).toContain('direcao')
+  })
+  it('sem direção, desligada ou na versão curta não entra', () => {
+    expect(ids('full', { people: 0, photo: false })).not.toContain('direcao')
+    expect(ids('full', { people: 3, photo: true }, ALL.filter((id) => id !== 'direcao'))).not.toContain('direcao')
+    expect(ids('short', { people: 3, photo: true })).not.toContain('direcao')
+  })
+  it('o vídeo continua nos 2–3 minutos', () => {
+    expect(planVideo(DEMO_HIGHLIGHTS, ALL, null, 'full', [], { people: 3, photo: true }).totalFrames).toBeLessThanOrEqual(180 * FPS)
   })
 })
 

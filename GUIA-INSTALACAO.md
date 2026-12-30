@@ -58,9 +58,10 @@ A sessão fica guardada neste computador. Para trocar de conta, usa **Sair**.
    - **Vertical**: Reels e stories (9:16), as mesmas cenas.
    - **Vertical curto**: estado do WhatsApp, até 60 segundos (só abertura, números, pódio e fecho).
 3. **Cenas:** liga ou desliga cada cena. **Esconder fotos (mostra as iniciais)** troca as fotos de perfil dos membros pelas iniciais.
-4. **Música:** carrega em **Escolher música…** e escolhe um ou vários MP3 ou M4A do computador. A música entra e sai suavemente. Se uma não chegar para o vídeo todo, carrega em **+ Juntar música**: tocam umas a seguir às outras, e mudas a ordem a arrastar ou com as setas. Com **Sincronizar com o ritmo**, as trocas de cena caem no ritmo da música. Se as músicas não chegarem ao fim do vídeo, a app diz quanto falta e avisa antes de exportar.
-5. **Pré-visualização:** vê o vídeo na app antes de exportar.
-6. **Exportar MP4:** escolhe onde guardar. Demora alguns minutos (mais com fotos). Podes cancelar a qualquer momento.
+4. **Direção do clube:** mostra a direção do ano, antes do fecho. Os nomes, as funções e as fotos de perfil vêm do site; tira o visto a quem não deve aparecer. Para juntar uma foto vossa em grupo, carrega em **Escolher foto de grupo…**. Se quiseres só essa, liga **Mostrar só a foto de grupo**. As funções (Diretor, Secretário…) são as registadas no site, em Membros → Gerir → Cargo; quem não tiver nenhuma aparece como "Coordenação".
+5. **Música:** carrega em **Escolher música…** e escolhe um ou vários MP3 ou M4A do computador. A música entra e sai suavemente. Se uma não chegar para o vídeo todo, carrega em **+ Juntar música**: tocam umas a seguir às outras, e mudas a ordem a arrastar ou com as setas. Com **Sincronizar com o ritmo**, as trocas de cena caem no ritmo da música. Se as músicas não chegarem ao fim do vídeo, a app diz quanto falta e avisa antes de exportar. A app **lembra-se das músicas e da ordem** quando a voltas a abrir (cada clube tem as suas). Não mudes os ficheiros de sítio: se um desaparecer, a app avisa qual e basta juntá-lo outra vez.
+6. **Pré-visualização:** vê o vídeo na app antes de exportar.
+7. **Exportar MP4:** escolhe onde guardar. Demora alguns minutos (mais com fotos). Podes cancelar a qualquer momento.
 
 Usa só músicas que o clube possa usar (por exemplo, músicas sem direitos de autor ou com autorização).
 

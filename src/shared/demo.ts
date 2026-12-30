@@ -1,6 +1,7 @@
 // Dados de exemplo (inventados) para testar o vídeo sem entrar numa conta.
 // Só aparecem em desenvolvimento ou com a app aberta com --demo.
 
+import type { BoardPerson } from './board'
 import type { HighlightPerson, Retro, SeasonHighlights } from './highlights'
 import type { ClubEvent } from './photos/types'
 
@@ -70,6 +71,13 @@ export function demoRetro(year: number, closed: boolean): Retro {
     highlights: DEMO_HIGHLIGHTS,
   }
 }
+
+/** Direção inventada da época de exemplo. */
+export const DEMO_BOARD: BoardPerson[] = [
+  { ...p(21, 'Sofia Mendes Vieira', '', 'coordenador'), title: 'Diretora' },
+  { ...p(22, 'Miguel Araújo', '', 'coordenador'), title: 'Vice-Diretor' },
+  { ...p(23, 'Helena Pinto Cruz', '', 'coordenador'), title: 'Secretária' },
+]
 
 /** Eventos inventados da época de exemplo (incluem o "JA" de 14 de novembro). */
 export function demoEvents(year: number): ClubEvent[] {

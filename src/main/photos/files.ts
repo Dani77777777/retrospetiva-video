@@ -32,6 +32,20 @@ export async function pickPhotoFiles(win: BrowserWindow | null): Promise<string[
   return r.canceled ? [] : r.filePaths.filter(isPhoto)
 }
 
+/** Uma só foto (a foto de grupo da direção). */
+export async function pickOnePhoto(win: BrowserWindow | null): Promise<string | null> {
+  const opts = {
+    title: 'Escolher a foto de grupo da direção',
+    properties: ['openFile' as const],
+    filters: [{ name: 'Fotos', extensions: PHOTO_EXTENSIONS }],
+  }
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+  const path = r.canceled ? undefined : r.filePaths[0]
+  if (!path) return null
+  if (!PHOTO_EXTENSIONS.includes(extname(path).slice(1).toLowerCase())) throw new Error('Formato não suportado. Usa uma foto JPG, PNG, WebP ou HEIC.')
+  return path
+}
+
 export async function pickPhotoFolders(win: BrowserWindow | null): Promise<string[]> {
   const opts = { title: 'Escolher pastas com fotos e vídeos', properties: ['openDirectory' as const, 'multiSelections' as const] }
   const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)

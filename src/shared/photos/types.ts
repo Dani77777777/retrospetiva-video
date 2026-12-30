@@ -112,12 +112,23 @@ export type EventSelection = {
   auto?: boolean
 }
 
+export type BoardChoice = {
+  /** Foto de grupo (não faz parte de `photos`: não é de nenhum evento). */
+  photo?: PhotoEntry | null
+  /** Só a foto de grupo, sem as fotos do site uma a uma. */
+  onlyPhoto?: boolean
+  /** Pessoas do site que o admin tirou da cena (user_id). */
+  hidden?: string[]
+}
+
 export type PhotoLibrary = {
   version: 1
   clubId: string
   year: number
   photos: PhotoEntry[]
   selection: Record<string, EventSelection>
+  /** Direção do clube nesta época: a foto de grupo e quem não aparece. */
+  board?: BoardChoice
   settings: { maxPerEvent: number; maxCandidates: number; maxVideosPerEvent?: number }
 }
 

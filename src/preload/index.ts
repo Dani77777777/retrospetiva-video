@@ -29,6 +29,8 @@ const api: Api = {
   },
   music: {
     pick: () => ipcRenderer.invoke('music:pick'),
+    load: (clubId) => ipcRenderer.invoke('music:load', clubId),
+    save: (clubId, tracks) => ipcRenderer.invoke('music:save', clubId, tracks),
     remove: (url) => ipcRenderer.invoke('music:remove', url),
   },
   render: {
@@ -56,6 +58,7 @@ const api: Api = {
     load: (clubId, year) => ipcRenderer.invoke('photos:load', clubId, year),
     save: (library) => ipcRenderer.invoke('photos:save', library),
     pickFiles: () => ipcRenderer.invoke('photos:pickFiles'),
+    pickOne: () => ipcRenderer.invoke('photos:pickOne'),
     pickFolders: () => ipcRenderer.invoke('photos:pickFolders'),
     scan: (paths, timeZone) => ipcRenderer.invoke('photos:scan', paths, timeZone),
     onScanProgress: (cb) => {

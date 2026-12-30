@@ -4,11 +4,12 @@ import { basename, join } from 'node:path'
 import { listClubs, pickedLogoPreview, removeCustomClub, saveCustomClub } from './clubs'
 import { downloadImage } from './images'
 import { isMusicExtension, serveMusic, stopServingMusic, storeVideoPhoto, videoPhotoUrls } from './media-server'
+import { loadMusic, saveMusic } from './music'
 import { cancelRender, isRendering, renderVideo } from './render'
 import { sessionGet, sessionRemove, sessionSet, updateSettings } from './store'
 import { handlePhotoScheme, registerPhotoScheme, saveThumb } from './photos/protocol'
 import { loadLibrary, saveLibrary } from './photos/store'
-import { pickPhotoFiles, pickPhotoFolders, scanPhotos } from './photos/files'
+import { pickOnePhoto, pickPhotoFiles, pickPhotoFolders, scanPhotos } from './photos/files'
 import { registerAiIpc } from './ai'
 import { registerVideoIpc } from './videos'
 import { receiveLink, registerEntryLinks, takeEntry } from './entry'
@@ -141,6 +142,8 @@ function registerIpc() {
     const files = [...r.filePaths].sort((a, b) => basename(a).localeCompare(basename(b), 'pt', { numeric: true }))
     return Promise.all(files.map(async (file) => ({ url: await serveMusic(file), name: basename(file) })))
   })
+  ipcMain.handle('music:load', (_e, clubId: unknown) => loadMusic(str(clubId)))
+  ipcMain.handle('music:save', (_e, clubId: unknown, tracks: unknown) => saveMusic(str(clubId), tracks as Parameters<typeof saveMusic>[1]))
   ipcMain.handle('music:remove', (_e, url: unknown) => stopServingMusic(str(url)))
 
   // ── Exportação ──────────────────────────────────────────────────────────
@@ -172,6 +175,7 @@ function registerIpc() {
   ipcMain.handle('photos:load', (_e, clubId: unknown, year: unknown) => loadLibrary(str(clubId), Number(year)))
   ipcMain.handle('photos:save', (_e, lib: unknown) => saveLibrary(lib as Parameters<typeof saveLibrary>[0]))
   ipcMain.handle('photos:pickFiles', () => pickPhotoFiles(win))
+  ipcMain.handle('photos:pickOne', () => pickOnePhoto(win))
   ipcMain.handle('photos:pickFolders', () => pickPhotoFolders(win))
   ipcMain.handle('photos:scan', (e, paths: unknown, timeZone: unknown) =>
     scanPhotos(Array.isArray(paths) ? paths.map(str).filter(Boolean) : [], (done, total) => {
