@@ -1,7 +1,7 @@
 {
   "name": "retrospetiva-video",
   "productName": "Retrospetiva em Vídeo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gera o vídeo animado da retrospetiva da época dos Desbravadores.",
   "author": "Daniel",
   "license": "MIT",
